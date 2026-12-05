@@ -18,13 +18,14 @@ rspack bundle):
     the floating Quick Chat panel while ChatGPT is frontmost. 26.1007 removed the
     standalone Quick Chat window from the main process, so this cannot be global.
 
-The bundle is read from ChatGPT.app's app.asar without modifying it. Each chunk
-is an ES module whose `__webpack_modules__` table holds one function per source
-module; Node imports a chunk (which only defines those functions) to get exact
-module boundaries. Code is located by its structure rather than by minified
-names, names in other modules are reached through the module loader and the
-modules' own export maps, and every patched chunk must pass `node --check`. If
-anything doesn't match, --emit fails and writes nothing.
+The bundle is read from ChatGPT.app's webview.asar (app.asar before 26.1123)
+without modifying it. Each chunk is an ES module whose `__webpack_modules__`
+table holds one function per source module; Node imports a chunk (which only
+defines those functions) to get exact module boundaries. Code is located by its
+structure rather than by minified names, names in other modules are reached
+through the module loader and the modules' own export maps, and every patched
+chunk must pass `node --check`. If anything doesn't match, --emit fails and
+writes nothing.
 
 The patched chunks are served at runtime by inject.mjs (via launch.sh). The app
 bundle itself is never modified: Electron reads its asar integrity hash through
@@ -135,7 +136,7 @@ class Module:
 
 
 class Bundle:
-    """The webview's JavaScript chunks in app.asar, read on demand and patched module by module in memory."""
+    """The webview's JavaScript chunks in their asar, read on demand and patched module by module in memory."""
 
     def __init__(self, asar, workdir):
         header, _, self.base = read_asar(asar)
@@ -358,12 +359,13 @@ SUBMIT_RE = (rf"let {I}=e\.get\((?P<model>{M}),t\);e\.set\((?P<submitting>{M}),t
 # Pending prompt (null) and pending message options atoms, around a derived "last user message" atom, then lists.
 # The options atom's default keeps changing ({renderMarkdown:!1} in 26.1106, {} in 26.1117), so it is captured and
 # More details resets the atom to it, as the app does after a send. Only a flat object of literals is accepted, so it
-# is safe to copy into the port.
+# is safe to copy into the port. 26.1123 makes these atoms with a helper that supplies the scope itself.
 LITERAL = rf"{I}:(?:!0|!1|null|void 0|-?\d+)"
-PENDING_RE = (rf"(?P<prompt>{I})=\(0,(?P<f>{M})\)\((?P<s>{M}),e=>null\),(?:{I}=\(0,{M}\)\((?P=s),\(e,\{{get:t\}}\)=>[^;]*?\),)?"
-              rf"(?P<options>{I})=\(0,(?P=f)\)\((?P=s),e=>\((?P<default>\{{(?:{LITERAL}(?:,{LITERAL})*)?\}})\)\),"
-              rf"{I}=\(0,(?P=f)\)\((?P=s),e=>\[\]\),"
-              rf"{I}=\(0,(?P=f)\)\((?P=s),e=>\[\]\),{I}=\(0,(?P=f)\)\((?P=s),e=>\[\]\)")
+PENDING_RE = (rf"(?P<prompt>{I})=\(0,(?P<f>{M})\)\((?P<s>(?:{M},)?)e=>null\),"
+              rf"(?:{I}=\(0,{M}\)\((?:{M},)?\(e,\{{get:t\}}\)=>[^;]*?\),)?"
+              rf"(?P<options>{I})=\(0,(?P=f)\)\((?P=s)e=>\((?P<default>\{{(?:{LITERAL}(?:,{LITERAL})*)?\}})\)\),"
+              rf"{I}=\(0,(?P=f)\)\((?P=s)e=>\[\]\),"
+              rf"{I}=\(0,(?P=f)\)\((?P=s)e=>\[\]\),{I}=\(0,(?P=f)\)\((?P=s)e=>\[\]\)")
 
 SERVER_ID_RE = (rf"(?<![\w$.])({I})=\(0,{M}\)\({M},\(e,\{{get:t\}}\)=>null==e\?null:\(0,{M}\)\(e\)\?t\({M},e\):"
                 rf"\(0,{M}\)\(e\)\)")
@@ -584,10 +586,16 @@ def app_version(app):
     return info.get("CFBundleShortVersionString"), info.get("CFBundleVersion")
 
 
+def webview_asar(app):
+    """The asar holding the webview, found as the app finds it: since 26.1123 a webview.asar beside app.asar."""
+    resources = os.path.join(app, "resources" if os.name == "nt" else "Contents/Resources")
+    asar = os.path.join(resources, "webview.asar")
+    return asar if os.path.isfile(asar) else os.path.join(resources, "app.asar")
+
+
 def patched_bundles(app):
-    asar = os.path.join(app, "resources/app.asar" if os.name == "nt" else "Contents/Resources/app.asar")
     with tempfile.TemporaryDirectory() as work:
-        b = Bundle(asar, work)
+        b = Bundle(webview_asar(app), work)
         core, table = patch_core(b)
         patch_overlays(b, core)
         if os.name == "nt":
