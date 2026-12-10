@@ -351,10 +351,12 @@ OPENER_RE = (rf"\((?P<fn>function\(e,\{{conversationId:t=\(0,(?P<newid>{M})\)\(\
              rf"\{{[^{{}}]*(?:\{{[^{{}}]*\}}[^{{}}]*)*\}})\)\(e,")
 
 # The follow-up submit helper. 26.1117 declares callback variables between building the messages and sending.
-SUBMIT_RE = (rf"let {I}=e\.get\((?P<model>{M}),t\);e\.set\((?P<submitting>{M}),t,!0\);try\{{let (?P<hints>{I})={I}\?\?"
-             rf"e\.get\({M},t\),{I}=null=={I}\|\|0===(?P<prompt>{I})\.trim\(\)\.length\?void 0:\(0,(?P<build>{M})\)\(\{{"
-             rf"messageMetadata:{I},oneTurnDeveloperInstructions:{I},prompt:(?P=prompt),systemHints:(?P=hints)\}}\),"
-             rf"(?:[^;]*?,)?{I}=await \(0,(?P<send>{M})\)\(e,\{{conversationId:t,")
+# 26.1201 added leading options, so the conversation id's name is captured and both calls may start with others.
+SUBMIT_RE = (rf"let {I}=e\.get\((?P<model>{M}),(?P<cid>{I})\);e\.set\((?P<submitting>{M}),(?P=cid),!0\);try\{{"
+             rf"let (?P<hints>{I})={I}\?\?e\.get\({M},(?P=cid)\),{I}=null=={I}\|\|0===(?P<prompt>{I})\.trim\(\)\.length\?"
+             rf"void 0:\(0,(?P<build>{M})\)\(\{{(?:{I}:{I},)*messageMetadata:{I},oneTurnDeveloperInstructions:{I},"
+             rf"prompt:(?P=prompt),systemHints:(?P=hints)\}}\),(?:[^;]*?,)?{I}=await \(0,(?P<send>{M})\)\(e,\{{"
+             rf"(?:{I}:{I},)*conversationId:(?P=cid),")
 
 # Pending prompt (null) and pending message options atoms, around a derived "last user message" atom, then lists.
 # The options atom's default keeps changing ({renderMarkdown:!1} in 26.1106, {} in 26.1117), so it is captured and
@@ -412,8 +414,9 @@ def patch_core(b):
     close = one(rf"function ({I})\(e,t=\{{\}}\)\{{\(0,{M}\)\(e,0\);let n=e\.get\({re.escape(visible)}\),r=e\.get\("
                 rf"{re.escape(session)}\)", src, "quick chat close").group(1)
     # context(e, sourceThread) builds the Codex thread context with background subagents included, as More details
-    # always asked for. 26.1103 inlined the underlying builder into it, so find the wrapper from its call.
-    call = one(r"\(e,\{isBackgroundSubagentsEnabled:!0,sourceThread:t\}\)\}", src, "Codex context call")
+    # always asked for. 26.1103 inlined the underlying builder into it, so find the wrapper from its call. 26.1201
+    # always includes background subagents and dropped that option, so any such flags are optional.
+    call = one(rf"\(e,\{{(?:{I}:!0,)*sourceThread:t\}}\)\}}", src, "Codex context call")
     heads = list(re.finditer(rf"function ({I})\(e,t\)\{{return ", src[:call.start()]))
     if not heads:
         raise PatchError("Codex context builder not found")
