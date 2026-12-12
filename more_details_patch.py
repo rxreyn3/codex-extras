@@ -352,13 +352,15 @@ OPENER_RE = (rf"\((?P<fn>function\(e,\{{conversationId:t=\(0,(?P<newid>{M})\)\(\
 
 # The follow-up submit helper. 26.1117 declares callback variables between building the messages and sending.
 # 26.1201 added leading options, so the conversation id's name is captured and both calls may start with others.
-# 26.1204 first passes the metadata through a Focus-view step (off behind a flag), which More details doesn't need.
-SUBMIT_RE = (rf"let {I}=e\.get\((?P<model>{M}),(?P<cid>{I})\);e\.set\((?P<submitting>{M}),(?P=cid),!0\);try\{{"
-             rf"let(?: |\{{[^{{}}]*\}}=\(0,{M}\)\(e,(?P=cid),[^;]*?\),)(?P<hints>{I})={I}\?\?e\.get\({M},(?P=cid)\),"
+# 26.1204 first passes the metadata through a Focus-view step (off behind a flag), which More details doesn't need;
+# 26.1209 inlines that step and adds merged model-picker options for user-initiated sends, spread into the send call.
+SUBMIT_RE = (rf"let {I}=e\.get\((?P<model>{M}),(?P<cid>{I})\)(?:,[^;]*)?;e\.set\((?P<submitting>{M}),(?P=cid),!0\);"
+             rf"try\{{let(?: |\{{[^{{}}]*\}}=(?:\(0,{M}\)|function\([^)]*\)\{{[^\n]*?\}})\(e,(?P=cid),[^;]*?\),)"
+             rf"(?P<hints>{I})={I}\?\?e\.get\({M},(?P=cid)\),"
              rf"{I}=null=={I}\|\|0===(?P<prompt>{I})\.trim\(\)\.length\?void 0:\(0,(?P<build>{M})\)\(\{{"
              rf"(?:{I}:{I},)*messageMetadata:{I},oneTurnDeveloperInstructions:{I},prompt:(?P=prompt),"
              rf"systemHints:(?P=hints)\}}\),(?:[^;]*?,)?{I}=await \(0,(?P<send>{M})\)\(e,\{{"
-             rf"(?:{I}:{I},)*conversationId:(?P=cid),")
+             rf"(?:\.\.\.{I},|{I}:{I},)*conversationId:(?P=cid),")
 
 # The pending message: since 26.1204 one atom per conversation holding the prompt, attachments and options, whose
 # default is an exported empty object. More details sets it while sending and resets it to that object afterwards
@@ -494,6 +496,14 @@ function __qcMDRun(e,{selectedText:s,target:l,sourceConversationId:c,intl:I}){if
 
 # ---------------------------------------------------- selection overlays
 
+def splice(text, base, edits):
+    """Apply edits to text, a match taken at offset base: each is (position or (start, end), inserted text)."""
+    for at, insert in sorted(edits, key=lambda x: x[0] if isinstance(x[0], int) else x[0][0], reverse=True):
+        start, end = (at, at) if isinstance(at, int) else at
+        text = text[:start - base] + insert + text[end - base:]
+    return text
+
+
 def patch_overlays(b, core):
     intl = {ref(b, mod, m.group(2)) for mod, m in b.find(USE_INTL_RE, "useIntl in selection menu",
                                                        "conversationTerminology:", count=None)}
@@ -506,7 +516,8 @@ def patch_overlays(b, core):
 
 
 def patch_overlay(b, mod, use_intl):
-    # Codex thread overlay: compute an onMoreDetails handler and pass it down.
+    # Codex thread overlay: compute an onMoreDetails handler and pass it down. The overlay keeps gaining props and
+    # hooks, so its render is matched by structure: a memo check, the inner overlay's props, and the cache stores.
     src = b.text(mod)
     q = one(OUTER_RE, src, "Codex selection overlay")
     t, cache, size, sel, store = q["t"], q["cache"], int(q["size"]), q["sel"], q["store"]
@@ -517,22 +528,18 @@ def patch_overlay(b, mod, use_intl):
     if len(reacts) != 1:
         raise PatchError(f"React namespace: expected 1 name, found {sorted(reacts)}")
     react = reacts.pop()
-    thread_id = one(rf"{T}\[2\]!=={S}\?\((?P<d>{I})=\(0,(?P<id>{M})\)\({S}\),{T}\[2\]={S},{T}\[3\]=(?P=d)\):(?P=d)={T}\[3\]",
-                    body, "thread id")["id"]
-    # The render's cache slots move as the component gains hooks (13-17 until 26.1204, then 14-18), so capture them.
-    jm = one(rf"{T}\[(?P<i1>\d+)\]!==(?P<h>{I})\|\|{T}\[(?P<i2>\d+)\]!==(?P<g>{I})\|\|"
-             rf"{T}\[(?P<i3>\d+)\]!==(?P<u>{I})\|\|{T}\[(?P<i4>\d+)\]!=={A}\?\((?P<v>{I})=\(0,(?P<jsx>{I})\.jsx\)\("
-             rf"(?P<inner>{I}),\{{onAddResponseTextAnnotation:(?P=h),onOpenSideChat:(?P=g),targetContainerRefs:(?P=u),"
-             rf"targetSelector:{A}\}}\),"
-             rf"{T}\[(?P=i1)\]=(?P=h),{T}\[(?P=i2)\]=(?P=g),{T}\[(?P=i3)\]=(?P=u),{T}\[(?P=i4)\]={A},"
-             rf"{T}\[(?P<i5>\d+)\]=(?P=v)\)", body, "overlay render")
-    h, g, u, v, inner = jm["h"], jm["g"], jm["u"], jm["v"], jm["inner"]
-    i1, i2, i3, i4, i5 = (jm[f"i{k}"] for k in range(1, 6))
+    thread_id = one(rf"{T}\[(?P<j>\d+)\]!=={S}\?\((?P<d>{I})=\(0,(?P<id>{M})\)\({S}\),{T}\[(?P=j)\]={S},"
+                    rf"{T}\[(?P<k>\d+)\]=(?P=d)\):(?P=d)={T}\[(?P=k)\]", body, "thread id")["id"]
+    jm = one(rf"(?P<check>(?:{T}\[\d+\]!=={I}\|\|)*{T}\[\d+\]!=={A})\?\((?P<v>{I})=\(0,(?P<jsx>{I})\.jsx\)\("
+             rf"(?P<inner>{I}),\{{(?P<props>(?:{I}:{I},)*targetSelector:{A})\}}\),(?P<stores>(?:{T}\[\d+\]={I},)+)"
+             rf"{T}\[(?P<vi>\d+)\]=(?P=v)\)", body, "overlay render")
+    if "onAddResponseTextAnnotation:" not in jm["props"]:
+        raise PatchError("overlay render: inner overlay props not recognized")
+    inner = jm["inner"]
     body = body[:jm.start()] + (
-        f"{t}[{i1}]!=={h}||{t}[{i2}]!=={g}||{t}[{i3}]!=={u}||{t}[{i4}]!=={sel}||{t}[{size}]!==__md?({v}=(0,"
-        f"{jm['jsx']}.jsx)({inner},{{onAddResponseTextAnnotation:{h},onMoreDetails:__md,onOpenSideChat:{g},"
-        f"targetContainerRefs:{u},targetSelector:{sel}}}),{t}[{i1}]={h},{t}[{i2}]={g},{t}[{i3}]={u},{t}[{i4}]={sel},"
-        f"{t}[{size}]=__md,{t}[{i5}]={v})"
+        f"{jm['check']}||{t}[{size}]!==__md?({jm['v']}=(0,{jm['jsx']}.jsx)({inner},"
+        f"{{onMoreDetails:__md,{jm['props']}}}),"
+        f"{jm['stores']}{t}[{size}]=__md,{t}[{jm['vi']}]={jm['v']})"
     ) + body[jm.end():]
     cut = q.end() - q.start()
     body = body[:cut] + (
@@ -543,32 +550,26 @@ def patch_overlay(b, mod, use_intl):
     body = body.replace(f"(0,{cache}.c)({size})", f"(0,{cache}.c)({size + 1})", 1)
     src = src[:q.start()] + body + src[q_end:]
 
-    # Inner overlay: accept onMoreDetails and hand it to the shared selection menu.
-    e = one(rf"function {re.escape(inner)}\((?P<props>{I})\)\{{let (?:{I},)*(?P<t>{I})=\(0,(?P<cache>{I})\.c\)\((?P<size>\d+)\),"
-            rf"\{{onAddResponseTextAnnotation:(?P<n>{I}),onOpenSideChat:(?P<r>{I}),targetContainerRefs:{I},targetSelector:{I}\}}"
-            rf"=(?P=props),(?P<o>{I})=\(0,{M}\)\(\);return null==(?P=n)&&null==(?P=r)\?null:\((?P=t)\[0\]!==(?P=n)\|\|"
-            rf"(?P=t)\[1\]!==(?P=r)\|\|(?P=t)\[2\]!==(?P=o)\?\((?P<s>{I})=", src, "inner overlay")
-    t, n, r, o, s, size = e["t"], e["n"], e["r"], e["o"], e["s"], int(e["size"])
+    # Inner overlay: accept onMoreDetails, render even when it's the only action, and hand it to the selection menu.
+    e = one(rf"function {re.escape(inner)}\((?P<props>{I})\)\{{let (?:{I},)*(?P<t>{I})=\(0,(?P<cache>{I})\.c\)"
+            rf"\((?P<size>\d+)\),\{{(?P<plist>(?:{I}:{I},)*{I}:{I})\}}=(?P=props),(?P<o>{I})=\(0,{M}\)\(\);"
+            rf"return (?P<nulls>null=={I}(?:&&null=={I})*)\?null:\((?P<check>(?:(?P=t)\[\d+\]!=={I}\|\|)*"
+            rf"(?P=t)\[\d+\]!==(?P=o))\?\((?P<s>{I})=", src, "inner overlay")
+    t, s, size = e["t"], e["s"], int(e["size"])
+    side = one(rf"(?:^|,)onOpenSideChat:({I})(?:,|$)", e["plist"], "inner overlay side chat prop").group(1)
     e_end = src.find("}function ", e.end())
     e_end = len(src) - 1 if e_end < 0 else e_end
     body = src[e.start():e_end]
-    target = one(rf"\{{portalTarget:{I},rect:{I},selectedText:{I},selectionRange:{I},target:({I})\}}={I}", body,
-                 "selection target").group(1)
-    head = e.group(0)
-    head = head.replace(f"(0,{e['cache']}.c)({size}),{{onAddResponseTextAnnotation:{n},",
-                        f"(0,{e['cache']}.c)({size + 1}),{{onAddResponseTextAnnotation:{n},onMoreDetails:__md,", 1)
-    head = head.replace(f"return null=={n}&&null=={r}?null:({t}[0]!=={n}||{t}[1]!=={r}||{t}[2]!=={o}?",
-                        f"return null=={n}&&null=={r}&&null==__md?null:({t}[0]!=={n}||{t}[1]!=={r}||{t}[2]!=={o}||"
-                        f"{t}[{size}]!==__md?", 1)
-    if "__md" not in head or head.count("__md") != 3:
-        raise PatchError("inner overlay: unexpected header")
+    target = one(rf"\{{(?:{I}:{I},)*target:({I})(?:,{I}:{I})*\}}={I}", body, "selection target").group(1)
+    head = splice(e.group(0), e.start(), [(e.span("size"), str(size + 1)), (e.start("plist"), "onMoreDetails:__md,"),
+                                          (e.end("nulls"), "&&null==__md"), (e.end("check"), f"||{t}[{size}]!==__md")])
     body = head + body[len(e.group(0)):]
-    T, N, R, O, S = (re.escape(x) for x in (t, n, r, o, s))
-    mp = one(rf"\}},onOpenSideChat:{R}\}}\)\}}\)\}},{T}\[0\]={N},{T}\[1\]={R},{T}\[2\]={O},{T}\[3\]={S}\):{S}={T}\[3\]",
-             body, "inner overlay menu props")
+    T, R, Sv = re.escape(t), re.escape(side), re.escape(s)
+    mp = one(rf",onOpenSideChat:{R}\}}\)\}}\)\}},(?P<stores>(?:{T}\[\d+\]={I},)*){T}\[(?P<si>\d+)\]={Sv}\):"
+             rf"{Sv}={T}\[(?P=si)\]", body, "inner overlay menu props")
     body = body[:mp.start()] + (
-        f"}},onMoreDetails:null==__md?void 0:__e=>__md(__e,{target}),onOpenSideChat:{r}}})}})}},"
-        f"{t}[0]={n},{t}[1]={r},{t}[2]={o},{t}[{size}]=__md,{t}[3]={s}):{s}={t}[3]") + body[mp.end():]
+        f",onMoreDetails:null==__md?void 0:__e=>__md(__e,{target}),onOpenSideChat:{side}}})}})}},{mp['stores']}"
+        f"{t}[{size}]=__md,{t}[{mp['si']}]={s}):{s}={t}[{mp['si']}]") + body[mp.end():]
     b.set_text(mod, src[:e.start()] + body + src[e_end:])
 
 
