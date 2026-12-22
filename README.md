@@ -1,8 +1,20 @@
 # ChatGPT More Details
 
-This fork of [Mygod/codex-more-details](https://github.com/Mygod/codex-more-details) adds [a shared wallpaper for main and side chats](#ghostty-wallpaper-on-macos) on macOS and updates Quick Chat support for ChatGPT 26.1215. [Install on macOS](#macos-installation).
+[Mygod’s original project](https://github.com/Mygod/codex-more-details) restores **More details** in the Codex text-selection menu and adds a keyboard shortcut for Quick Chat. It works around [openai/codex#52483](https://github.com/openai/codex/issues/52483). The original repository is archived.
 
-Brings back **More details** in the Codex text-selection menu of the ChatGPT desktop app on macOS and Windows, and adds a keyboard shortcut for Quick Chat. This is a workaround for [openai/codex#52483](https://github.com/openai/codex/issues/52483), where ChatGPT 26.1007.x dropped both.
+## What’s different in this fork?
+
+- **Newer desktop builds.** The patcher handles ChatGPT 26.1212 and 26.1215. Patch generation was verified on macOS. These changes haven’t been tested on Windows. For 26.1209, use [the original version](https://github.com/Mygod/codex-more-details/tree/81b2efd58187fda4707784a6c7e1aea7c77a4f80).
+- **Optional wallpaper on macOS.** One local image spans the sidebar, main chat and side chat. It’s dimmer behind the sidebar so chat titles stay readable. The launcher follows [the wallpaper configuration file](#ghostty-wallpaper-on-macos) and updates the image when the file changes. Without that file, you get the usual More details experience.
+- **Wallpaper can work independently.** If a desktop update breaks the More details patch, the macOS launcher warns you and keeps your configured wallpaper running.
+
+[Install on macOS](#macos-installation) · [Install on Windows](#windows-installation) · [See the compatibility changes alone](https://github.com/Mygod/codex-more-details/compare/main...ryan-reynoldss:codex-more-details:compat/chatgpt-26.1215)
+
+To install the compatibility fix without any wallpaper code, use this clone command in place of the one in either installation section. Then continue from `cd codex-more-details`.
+
+```sh
+git clone --branch compat/chatgpt-26.1215 https://github.com/ryan-reynoldss/codex-more-details.git
+```
 
 > **Not affiliated with OpenAI.** This is an unofficial, community workaround, not endorsed or supported by OpenAI. Generated app bundles are kept on your own computer and are not distributed in this repository. The signed app installation is never modified.
 
