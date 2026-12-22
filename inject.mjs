@@ -12,10 +12,13 @@ const app = args.app ?? '/Applications/ChatGPT.app';
 const binary = path.join(app, process.platform === 'win32' ? 'ChatGPT.exe' : 'Contents/MacOS/ChatGPT');
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
-const patched = Object.fromEntries(
+const wallpaper = args['ghostty-wallpaper']
+  ? (await import('./wallpaper.mjs')).followWallpaper(args['ghostty-wallpaper'], send, log)
+  : null;
+const patched = args['patch-dir'] ? Object.fromEntries(
   fs.readdirSync(args['patch-dir']).filter((f) => f.endsWith('.js')).map((f) => [f, fs.readFileSync(path.join(args['patch-dir'], f)).toString('base64')]),
-);
-if (Object.keys(patched).length === 0) throw new Error(`no patched bundles in ${args['patch-dir']}`);
+) : {};
+if (!wallpaper && Object.keys(patched).length === 0) throw new Error(`no patched bundles in ${args['patch-dir']}`);
 const patterns = Object.keys(patched).map((f) => ({
   urlPattern: process.platform === 'win32' ? `app://-/assets/*${f}` : `*/${f}`, // lazy chunks are in assets/async/
   requestStage: 'Response',
@@ -85,10 +88,20 @@ async function onEvent({ method, params, sessionId }) {
     const { sessionId: target, targetInfo, waitingForDebugger } = params;
     // Commands on one session run in order, so interception is active before the page resumes.
     if (targetInfo.type === 'page') {
-      const result = await send('Fetch.enable', { patterns }, target);
-      if (result.error) log('ERROR: interception failed', JSON.stringify(result.error));
+      if (patterns.length) {
+        const result = await send('Fetch.enable', { patterns }, target);
+        if (result.error) log('ERROR: interception failed', JSON.stringify(result.error));
+      }
+      // Page.enable may wait for the renderer. Let it resume before waiting for a response.
+      if (wallpaper) send('Page.enable', {}, target).then(({ error }) => {
+        if (error) log('Wallpaper page events unavailable', error.code);
+      });
     }
     if (waitingForDebugger) await send('Runtime.runIfWaitingForDebugger', {}, target);
+  } else if (method === 'Page.domContentEventFired') {
+    await wallpaper?.ready(sessionId);
+  } else if (method === 'Target.detachedFromTarget') {
+    wallpaper?.detach(params.sessionId);
   } else if (method === 'Fetch.requestPaused') {
     const { requestId, request, responseStatusCode, responseHeaders = [] } = params;
     const name = request.url.split(/[?#]/)[0].split('/').pop();
@@ -120,4 +133,4 @@ async function onEvent({ method, params, sessionId }) {
 
 const attach = await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
 clearTimeout(startupTimeout);
-log('launched', app, attach.error ? `auto-attach failed: ${JSON.stringify(attach.error)}` : 'with More details patch');
+log('launched', app, attach.error ? `auto-attach failed: ${JSON.stringify(attach.error)}` : patterns.length ? 'with More details patch' : 'with wallpaper only');

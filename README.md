@@ -1,5 +1,7 @@
 # ChatGPT More Details
 
+This fork of [Mygod/codex-more-details](https://github.com/Mygod/codex-more-details) adds [a shared wallpaper for main and side chats](#ghostty-wallpaper-on-macos) on macOS and updates Quick Chat support for ChatGPT 26.1215. [Install on macOS](#macos-installation).
+
 Brings back **More details** in the Codex text-selection menu of the ChatGPT desktop app on macOS and Windows, and adds a keyboard shortcut for Quick Chat. This is a workaround for [openai/codex#52483](https://github.com/openai/codex/issues/52483), where ChatGPT 26.1007.x dropped both.
 
 > **Not affiliated with OpenAI.** This is an unofficial, community workaround, not endorsed or supported by OpenAI. Generated app bundles are kept on your own computer and are not distributed in this repository. The signed app installation is never modified.
@@ -9,7 +11,7 @@ Brings back **More details** in the Codex text-selection menu of the ChatGPT des
 Requires the Microsoft Store **OpenAI.Codex** package, Python 3, Node.js 18 or later, and Windows PowerShell 5.1 with the Appx module. Run the installer as your normal user. It supports the Codex app that is now branded ChatGPT; the separate legacy `OpenAI.ChatGPT-Desktop` package is not a target.
 
 ```powershell
-git clone https://github.com/Mygod/codex-more-details.git
+git clone https://github.com/ryan-reynoldss/codex-more-details.git
 cd codex-more-details
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install-windows.ps1
 ```
@@ -60,7 +62,7 @@ With this patch:
 ## macOS installation
 
 ```bash
-git clone https://github.com/Mygod/codex-more-details.git
+git clone https://github.com/ryan-reynoldss/codex-more-details.git
 ```
 
 ```bash
@@ -76,6 +78,20 @@ Then start ChatGPT with **ChatGPT More Details**, which is in `~/Applications` a
 
 If a check, the dry run or the compile fails, nothing is installed. To use a specific Node.js, run `NODE=/path/to/node ./install.sh`. The Node.js path is saved at install time, so re-run `install.sh` if it moves (for example after switching versions with nvm). Re-running `install.sh` is also how you update.
 
+### Ghostty wallpaper on macOS
+
+If `~/.config/ghostty-wallpapers/wallpaper.conf` exists at launch, the launcher follows its quoted `background-image` path. It displays a local JPEG, PNG or WebP behind the main and side chats as one continuous image at 18% opacity, centered and cropped to fill. Changes to the file take effect without restarting. Ghostty itself can be closed.
+
+If you already use a wallpaper rotator that writes this file, no setup is needed. Otherwise create the directory and file above and add one line with an absolute path to your own image.
+
+```ini
+background-image = "/absolute/path/to/wallpaper.jpg"
+```
+
+Open **ChatGPT More Details** after creating the file. To disable wallpaper, move the file aside and relaunch. If Ghostty also uses that file, moving it affects Ghostty too.
+
+Run `node --test wallpaper.test.mjs` to test file changes and page selection. Set `CHROME_BIN` to a Chromium executable to include the split-pane layout test.
+
 ## macOS uninstall
 
 ```bash
@@ -88,7 +104,7 @@ This removes the support folder and the launcher. ChatGPT itself was never chang
 
 1. **ChatGPT More Details.app** runs `launch.sh` in the background.
 2. **`launch.sh`** reads ChatGPT's version. The first time it sees a version (or a changed patch script), it runs `more_details_patch.py` and caches the result. If ChatGPT is already running unpatched, it then offers to quit and reopen it.
-3. **`more_details_patch.py`** reads the webview chunks it needs out of `webview.asar` (`app.asar` before 26.1123), read-only. Since 26.1029, ChatGPT ships an rspack bundle: each chunk is a table of functions, one per source module, and Node imports the chunks the patcher needs to get exact module boundaries. The patcher finds the code by its structure instead of by minified names, reaches other modules through the app's own module loader and their export maps, adds the More details handler and the shortcut, and checks every patched chunk with `node --check`. If any pattern doesn't match, it fails and writes nothing.
+3. **`more_details_patch.py`** reads the webview chunks it needs out of `webview.asar` (falling back to `app.asar`), read-only. Since 26.1029, ChatGPT ships an rspack bundle: each chunk is a table of functions, one per source module, and Node imports the chunks the patcher needs to get exact module boundaries. The patcher finds the code by its structure instead of by minified names, reaches other modules through the app's own module loader and their export maps, adds the More details handler and the shortcut, and checks every patched chunk with `node --check`. If any pattern doesn't match, it fails and writes nothing.
 4. **`inject.mjs`** starts ChatGPT with `--remote-debugging-pipe`. This speaks the DevTools protocol over a private pipe that only the launcher holds, with no TCP port opened. It auto-attaches to each new page and holds it before any script runs (`waitForDebuggerOnStart`). It then intercepts responses for the patched chunks (Fetch interception at the Response stage) and serves the patched copies instead.
 5. **`spawn_disclaim`** starts ChatGPT as its own "responsible process", so macOS privacy permissions (microphone, screen recording and so on) and your existing grants apply to ChatGPT rather than to the launcher.
 
@@ -98,9 +114,9 @@ This removes the support folder and the launcher. ChatGPT itself was never chang
 
 - **The shortcut only works while ChatGPT is frontmost.** 26.1007 removed the standalone Quick Chat window from the main process, so it can't be a global shortcut.
 - **You must launch ChatGPT with "ChatGPT More Details".** Opening ChatGPT any other way (its own icon, Spotlight, a login item) starts it unpatched. The same goes for ChatGPT restarting itself, for example to install an update: quit it and reopen it with the launcher.
-- **Updates are handled automatically, or fall back to unpatched.** After a ChatGPT update, the next launch re-patches the new version. If OpenAI has changed the code enough that the patch no longer matches, you get a notification and ChatGPT opens normally, without the patch.
-- **Needs ChatGPT 26.1204 or later.** The patcher follows the current app and drops support for older builds as they change. For an older ChatGPT, use the version of this repo from around that release.
-- **Tested on ChatGPT 26.1204.51411 (36969) and 26.1209.32027 (39845)** on macOS.
+- **Updates are handled automatically, or fall back to unpatched.** After a ChatGPT update, the next launch re-patches the new version. If OpenAI has changed the code enough that the patch no longer matches, you get a notification. The macOS launcher keeps the wallpaper running if configured. Otherwise ChatGPT opens normally.
+- **Tested on macOS with ChatGPT 26.1212.21740 (41015), 26.1212.42035 (42895) and 26.1215.22330 (43690).** Use a matching earlier patcher for older builds.
+- On each build, all five generated chunks passed `node --check`. An isolated launch served the Quick Chat state module and one panel host. The signed-in selection menu and live Quick Chat reply remain unverified. On 26.1215.61830 (46709), the launcher also confirmed the wallpaper style loaded. The split-pane layout test uses a browser fixture.
 
 ## macOS troubleshooting
 
@@ -110,8 +126,9 @@ Check `~/Library/Application Support/codex-more-details/launcher.log`. It record
 
 | File | Purpose |
 | --- | --- |
-| `more_details_patch.py` | Generates the patched bundles from your ChatGPT install (`--emit DIR`) |
+| `more_details_patch.py` | Generates the patched bundles from your ChatGPT installation (`--emit DIR`) |
 | `inject.mjs` | Launches ChatGPT over a DevTools pipe and serves the patched bundles |
+| `wallpaper.mjs` | Watches the local image selection and applies the wallpaper to the desktop workspace |
 | `spawn_disclaim.c` | Helper that makes ChatGPT the responsible process for privacy permissions |
 | `launch.sh.in` | Template for the launcher script; `install.sh` fills in the paths |
 | `install.sh`, `uninstall.sh` | Set up and remove the launcher and support folder |

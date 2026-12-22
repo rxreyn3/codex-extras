@@ -24,6 +24,9 @@ plist="$APP/Contents/Info.plist"
 ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
 ver="$ver-$(/usr/bin/shasum "$DIR/more_details_patch.py" | cut -c1-8)"  # rebuild when the patch changes
 CACHE="$DIR/cache/$ver"
+options=(--patch-dir "$CACHE")
+wallpaper="$HOME/.config/ghostty-wallpapers/wallpaper.conf"
+if [ -f "$wallpaper" ]; then options+=(--ghostty-wallpaper "$wallpaper"); fi
 if [ ! -f "$CACHE/.ok" ]; then
   rm -rf "$CACHE"
   if /usr/bin/python3 -I "$DIR/more_details_patch.py" --app "$APP" --emit "$CACHE" >>"$LOG" 2>&1; then
@@ -31,12 +34,17 @@ if [ ! -f "$CACHE/.ok" ]; then
     find "$DIR/cache" -mindepth 1 -maxdepth 1 ! -name "$ver" -exec rm -rf {} +
   else
     rm -rf "$CACHE"
-    unpatched "patch failed for $ver" "Couldn't apply the More details patch to ChatGPT $ver."
+    if [ ! -f "$wallpaper" ]; then
+      unpatched "patch failed for $ver" "Couldn't apply the More details patch to ChatGPT $ver."
+    fi
+    say "patch failed for $ver, using wallpaper only"
+    alert "More details unavailable. Starting with wallpaper only."
+    options=(--ghostty-wallpaper "$wallpaper")
   fi
 fi
 
 if running; then
-  choice=$(/usr/bin/osascript -e 'button returned of (display dialog "ChatGPT is running without the More details patch. Quit it and reopen with the patch?" buttons {"Cancel", "Quit and Reopen"} default button 2 with title "ChatGPT More Details")' 2>/dev/null) || exit 0
+  choice=$(/usr/bin/osascript -e 'button returned of (display dialog "ChatGPT is running without the launcher. Quit it and reopen with the launcher?" buttons {"Cancel", "Quit and Reopen"} default button 2 with title "ChatGPT More Details")' 2>/dev/null) || exit 0
   [ "$choice" = "Quit and Reopen" ] || exit 0
   /usr/bin/osascript -e 'tell application id "com.openai.codex" to quit' >/dev/null 2>&1
   for _ in $(seq 1 60); do running || break; sleep 0.5; done
@@ -44,4 +52,4 @@ if running; then
 fi
 
 say "starting ChatGPT $ver"
-exec "$NODE" "$DIR/inject.mjs" --app "$APP" --patch-dir "$CACHE" --helper "$DIR/spawn_disclaim" >>"$LOG" 2>&1
+exec "$NODE" "$DIR/inject.mjs" --app "$APP" "${options[@]}" --helper "$DIR/spawn_disclaim" >>"$LOG" 2>&1
