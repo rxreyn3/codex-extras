@@ -93,7 +93,7 @@ export function readSidebarArtwork(directory) {
       const files = fs.readdirSync(directory).sort();
       for (const family of ['devicon', 'lucide']) {
         rules[family] = files.filter(file => file.startsWith(family + '-') &&
-          /^[a-zA-Z0-9.-]+\.svg$/.test(file)).slice(0, 32).map(file => [file, file]);
+          /^[a-zA-Z0-9.-]+\.svg$/.test(file)).slice(0, 64).map(file => [file, file]);
       }
     }
     const images = new Map();
@@ -171,12 +171,26 @@ export async function paintSidebarArtwork(rules) {
   const maps = Object.fromEntries(Object.entries(rules).map(([group, entries]) => [group, new Map(entries)]));
   const pending = new Map();
   state.getPending = () => [...pending];
+  const usage = new Map();
+  function countIcon(url) {
+    if (url) usage.set(url, (usage.get(url) ?? 0) + 1);
+  }
+  for (const [key, file] of assignments) {
+    const pool = key.startsWith('project:') ? maps.devicon : maps.lucide;
+    countIcon(pool?.get(file));
+  }
+  for (const group of [maps.projectIds, maps.projectNames, maps.sectionIds, maps.sectionNames]) {
+    for (const url of group?.values() ?? []) countIcon(url);
+  }
   function automatic(key, pool) {
     if (!pool) return;
     if (assignments.has(key)) return pool.get(assignments.get(key));
-    const choices = [...pool].filter(([, url]) => indexes.has(url));
-    if (!choices.length) return;
+    const available = [...pool].filter(([, url]) => indexes.has(url));
+    if (!available.length) return;
+    const minimum = Math.min(...available.map(([, url]) => usage.get(url) ?? 0));
+    const choices = available.filter(([, url]) => (usage.get(url) ?? 0) === minimum);
     const [file, url] = choices[Math.floor(Math.random() * choices.length)];
+    countIcon(url);
     assignments.set(key, file);
     pending.set(key, file);
     return url;

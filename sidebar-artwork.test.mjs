@@ -191,6 +191,24 @@ test('renders against the shipped sidebar structure and restores native controls
         lucide: [['lucide-one.svg', rules.sectionNames[0][1]]],
       };
       const pending = () => document[Symbol.for('codex-more-details.sidebar-artwork')].getPending();
+      const random = Math.random;
+      Math.random = () => 0;
+      const pool = [...auto.lucide, ['lucide-two.svg', rules.projectNames[0][1]]];
+      await paint({ lucide: pool, saved: [['custom:old', 'lucide-one.svg']] });
+      checks.push(new Map(pending()).get('custom:s1') === 'lucide-two.svg');
+      await paint({ lucide: pool, sectionIds: [['custom:manual', rules.sectionNames[0][1]]] });
+      checks.push(new Map(pending()).get('custom:s1') === 'lucide-two.svg');
+      await paint({ lucide: pool });
+      for (let i = 0; i < 3; i++) {
+        const extra = custom.cloneNode(true);
+        extra.setAttribute('data-sidebar-project-container-id', 'custom:extra' + i);
+        sidebar.append(extra);
+        await Promise.resolve();
+        extra.remove();
+      }
+      checks.push(pending().map(([, file]) => file).join() ===
+        'lucide-one.svg,lucide-two.svg,lucide-one.svg,lucide-two.svg');
+      Math.random = random;
       await paint(auto);
       const picks = new Map(pending());
       checks.push(picks.get('project:p1') === 'devicon-one.svg', picks.get('custom:s1') === 'lucide-one.svg',
