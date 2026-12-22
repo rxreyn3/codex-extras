@@ -80,7 +80,7 @@ If a check, the dry run or the compile fails, nothing is installed. To use a spe
 
 ### Ghostty wallpaper on macOS
 
-If `~/.config/ghostty-wallpapers/wallpaper.conf` exists at launch, the launcher follows its quoted `background-image` path. It displays a local JPEG, PNG or WebP behind the main and side chats as one continuous image at 18% opacity, centered and cropped to fill. Changes to the file take effect without restarting. Ghostty itself can be closed.
+If `~/.config/ghostty-wallpapers/wallpaper.conf` exists at launch, the launcher follows its quoted `background-image` path. It displays a local JPEG, PNG or WebP as one continuous image across the window, centered and cropped to fill. The sidebar shows it at 10% opacity and both chats at 18%. Changes to the file take effect without restarting. Ghostty itself can be closed.
 
 If you already use a wallpaper rotator that writes this file, no setup is needed. Otherwise create the directory and file above and add one line with an absolute path to your own image.
 

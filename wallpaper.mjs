@@ -37,11 +37,21 @@ async function paint(url) {
   // The workspace already has a solid ::before behind both panes. Paint
   // immediately above it, without resizing the image when the divider moves.
   const workspace = '[data-app-shell-main-surface] > div:has(> [data-app-shell-main-pane])';
+  // Size the image to cover the window. Anchor the sidebar to the left edge
+  // and the workspace to the right, with the same crop on both sides.
+  const width = `max(100vw, ${100 * image.naturalWidth / image.naturalHeight}vh)`;
+  const crop = `calc((100vw - ${width}) / 2)`;
   style.textContent = `
     @media screen {
+      #app-shell-sidebar::after,
       ${workspace}::after {
         content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-        background: center / cover no-repeat url("${url}"); opacity: 0.18;
+        background: right ${crop} center / ${width} auto no-repeat url("${url}");
+        opacity: 0.18;
+      }
+      #app-shell-sidebar::after {
+        background-position: left ${crop} center;
+        opacity: 0.1;
       }
       ${workspace} aside[data-app-shell-focus-area="right-panel"]:has([data-thread-find-target="conversation"]),
       ${workspace} aside[data-app-shell-focus-area="right-panel"] div:has([data-thread-find-target="conversation"]) {

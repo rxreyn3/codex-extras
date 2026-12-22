@@ -63,13 +63,16 @@ test('one stationary wallpaper spans the split without clearing controls or othe
     await wallpaper.ready('fixture');
     const html = path.join(dir, 'test.html');
     fs.writeFileSync(html, `<!doctype html><style>
-      #workspace { position:relative; isolation:isolate; display:flex; width:600px; height:300px }
+      body { margin:0 } #root { display:flex }
+      #app-shell-sidebar { position:relative; isolation:isolate; flex:1 }
+      main { width:600px }
+      #workspace { position:relative; isolation:isolate; display:flex; width:100%; height:300px }
       #workspace::before { content:""; position:absolute; inset:0; z-index:-1; background:black }
       [data-app-shell-main-pane] { flex:1 }
       aside { width:240px }
       .solid { background:rgb(10, 20, 30) }
     </style>
-    <div id="root"><nav class="solid"></nav><main data-app-shell-main-surface="default">
+    <div id="root"><div id="app-shell-sidebar"><nav class="solid"></nav></div><main data-app-shell-main-surface="default">
       <div id="workspace">
         <div data-app-shell-main-pane><div data-app-shell-focus-area="main"></div></div>
         <aside data-app-shell-focus-area="right-panel" hidden>
@@ -81,7 +84,9 @@ test('one stationary wallpaper spans the split without clearing controls or othe
     <script>
       (async () => {
         const image = document.createElement('canvas').toDataURL();
-        Image.prototype.decode = async () => {}; // Test layout independently of asynchronous decoding.
+        Image.prototype.decode = async function () {
+          Object.defineProperties(this, { naturalWidth: {value: 2}, naturalHeight: {value: 1} });
+        };
         const applied = await (${paint}).call(document, image);
         const workspace = document.querySelector('#workspace');
         const panel = document.querySelector('#panel');
@@ -96,12 +101,23 @@ test('one stationary wallpaper spans the split without clearing controls or othe
             getComputedStyle(panel).backgroundColor === 'rgba(0, 0, 0, 0)',
             [...document.querySelectorAll('pre, textarea, nav')].every(solid));
         }
+        const sidebar = document.querySelector('#app-shell-sidebar');
+        const left = getComputedStyle(sidebar, '::after');
+        for (const width of [600, 500]) {
+          document.querySelector('main').style.width = width + 'px';
+          checks.push(left.backgroundImage === layer().backgroundImage,
+            left.opacity === '0.1', left.pointerEvents === 'none', left.zIndex === '-1',
+            left.backgroundSize === layer().backgroundSize,
+            left.backgroundPositionX === (innerWidth - innerHeight * 2) / 2 + 'px',
+            layer().backgroundPositionX === 'calc(100% + ' + (innerHeight * 2 - innerWidth) / 2 + 'px)',
+            solid(document.querySelector('nav')));
+        }
         panel.replaceChildren();
         checks.push(solid(panel));
-        document.body.textContent = checks.every(Boolean) ? 'PASS' : JSON.stringify(checks);
+        document.body.textContent = checks.every(Boolean) ? 'PASS' : JSON.stringify([checks,left.backgroundPositionX,layer().backgroundPositionX,layer().backgroundSize,innerWidth,innerHeight]);
       })();
     </script>`);
-    const output = execFileSync(process.env.CHROME_BIN, ['--headless', '--disable-gpu',
+    const output = execFileSync(process.env.CHROME_BIN, ['--headless', '--window-size=800,600', '--disable-gpu',
       '--user-data-dir=' + dir, '--virtual-time-budget=2000', '--dump-dom', 'file://' + html],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     assert.match(output, /<body>PASS<\/body>/);
