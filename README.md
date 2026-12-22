@@ -6,7 +6,8 @@
 
 - **Newer desktop builds.** The patcher handles ChatGPT 26.1212 and 26.1215. Patch generation was verified on macOS. These changes haven’t been tested on Windows. For 26.1209, use [the original version](https://github.com/Mygod/codex-more-details/tree/81b2efd58187fda4707784a6c7e1aea7c77a4f80).
 - **Optional wallpaper on macOS.** One local image spans the sidebar, main chat and side chat. It’s dimmer behind the sidebar so chat titles stay readable. The launcher follows [the wallpaper configuration file](#ghostty-wallpaper-on-macos) and updates the image when the file changes. Without that file, you get the usual More details experience.
-- **Wallpaper can work independently.** If a desktop update breaks the More details patch, the macOS launcher warns you and keeps your configured wallpaper running.
+- **Optional sidebar artwork on macOS.** Use local SVG and PNG files for project rows and custom section headings. Edits take effect while the wrapper is running.
+- **Appearance settings can work independently.** If a desktop update breaks the More details patch, the macOS launcher warns you and keeps your configured appearance settings running.
 
 [Install on macOS](#macos-installation) · [Install on Windows](#windows-installation) · [See the compatibility changes alone](https://github.com/Mygod/codex-more-details/compare/main...ryan-reynoldss:codex-more-details:compat/chatgpt-26.1215)
 
@@ -104,6 +105,40 @@ Open **ChatGPT More Details** after creating the file. To disable wallpaper, mov
 
 Run `node --test wallpaper.test.mjs` to test file changes and page selection. Set `CHROME_BIN` to a Chromium executable to include the split-pane layout test.
 
+### Sidebar artwork on macOS
+
+Run `./install.sh` to update the wrapper and install the icon libraries and two sample images in its `sidebar-artwork` folder. This step can run while ChatGPT is open. The next time you start **ChatGPT More Details**, it will pick up the new code.
+
+To opt in, copy the example to `icons.json` and open it in your editor.
+
+```sh
+cd "$HOME/Library/Application Support/codex-more-details/sidebar-artwork"
+cp -n icons.example.json icons.json
+open -e icons.json
+```
+
+Replace the example names with the exact sidebar labels you want to decorate.
+
+```json
+{
+  "enabled": true,
+  "projectNames": { "Orbit Workshop": "orbit.svg" },
+  "sectionNames": { "Beacon Notes": "beacon.png" }
+}
+```
+
+Add your own square SVG or transparent PNG files to the same folder and use their filenames in the mapping. Each image can be up to 256 KiB. Project artwork uses the existing 16 px icon slot at rest. Artwork stays visible on mouseover unless Codex swaps the slot for a disclosure control. Keyboard focus restores the native slot. The 14 px section artwork sits before the heading inside the original toggle.
+
+Names are case-sensitive and include any leading emoji. If a name matches multiple rows or headings in the sidebar, the name mapping is skipped. For duplicates or mappings that should survive a rename, use `projectIds` or `sectionIds` instead. In the app's element inspector, the project row exposes `data-app-action-sidebar-project-id`. For a custom section, use the outer container's `data-sidebar-project-container-id` value, including the `custom:` prefix. An ID mapping takes precedence over a name mapping for the same row.
+
+For automatic assignment, set `"automatic": true` alongside `"enabled": true`. The bundled icons are ready to use. Put project SVGs named `devicon-*.svg` and section SVGs named `lucide-*.svg` in the artwork folder. Use letters, digits, dots and hyphens in filenames. The wrapper uses the first 32 matching files per family in alphabetical order. The installer includes seven recolored [Devicon](https://github.com/devicons/devicon) project icons and five recolored [Lucide](https://github.com/lucide-icons/lucide) section icons with their licenses.
+
+When a new project or custom section appears in the sidebar, the wrapper randomly picks a local icon and saves its filename against the stable ID in `assignments.json` within a few seconds. Icons can repeat. Explicit ID and name mappings take precedence. Keep assigned files in the pool to retain their artwork. Set `"automatic": false` to show only manual mappings.
+
+Config and artwork changes are picked up in about a second, including when you create the config while the updated wrapper is running. Set `"enabled": false` or rename `icons.json` to revert to native icons. A missing or malformed config restores the native sidebar. A missing or undecodable image leaves its row native. The wrapper skips rows if their expected DOM structure changes. Images are rendered locally in Chromium's image mode, which disables SVG scripts and external resources. Reinstalling preserves the active config and artwork files. Uninstalling removes the support folder, including its artwork.
+
+The sidebar structure was checked against ChatGPT 26.1215.61830. Run `node --test sidebar-artwork.test.mjs wallpaper.test.mjs` for the file and reload checks. Set `CHROME_BIN` to a Chromium executable to check the layout and controls in browser fixtures.
+
 ## macOS uninstall
 
 ```bash
@@ -126,7 +161,7 @@ This removes the support folder and the launcher. ChatGPT itself was never chang
 
 - **The shortcut only works while ChatGPT is frontmost.** 26.1007 removed the standalone Quick Chat window from the main process, so it can't be a global shortcut.
 - **You must launch ChatGPT with "ChatGPT More Details".** Opening ChatGPT any other way (its own icon, Spotlight, a login item) starts it unpatched. The same goes for ChatGPT restarting itself, for example to install an update: quit it and reopen it with the launcher.
-- **Updates are handled automatically, or fall back to unpatched.** After a ChatGPT update, the next launch re-patches the new version. If OpenAI has changed the code enough that the patch no longer matches, you get a notification. The macOS launcher keeps the wallpaper running if configured. Otherwise ChatGPT opens normally.
+- **Updates are handled automatically, or fall back to unpatched.** After a ChatGPT update, the next launch re-patches the new version. If OpenAI has changed the code enough that the patch no longer matches, you get a notification. The macOS launcher keeps configured appearance settings running. Otherwise ChatGPT opens normally.
 - **Tested on macOS with ChatGPT 26.1212.21740 (41015), 26.1212.42035 (42895) and 26.1215.22330 (43690).** Use a matching earlier patcher for older builds.
 - On each build, all five generated chunks passed `node --check`. An isolated launch served the Quick Chat state module and one panel host. The signed-in selection menu and live Quick Chat reply remain unverified. On 26.1215.61830 (46709), the launcher also confirmed the wallpaper style loaded. The split-pane layout test uses a browser fixture.
 
@@ -140,6 +175,7 @@ Check `~/Library/Application Support/codex-more-details/launcher.log`. It record
 | --- | --- |
 | `more_details_patch.py` | Generates the patched bundles from your ChatGPT installation (`--emit DIR`) |
 | `inject.mjs` | Launches ChatGPT over a DevTools pipe and serves the patched bundles |
+| `sidebar-artwork.mjs` | Loads local mappings and decorates matching sidebar rows |
 | `wallpaper.mjs` | Watches the local image selection and applies the wallpaper to the desktop workspace |
 | `spawn_disclaim.c` | Helper that makes ChatGPT the responsible process for privacy permissions |
 | `launch.sh.in` | Template for the launcher script; `install.sh` fills in the paths |

@@ -24,7 +24,7 @@ plist="$APP/Contents/Info.plist"
 ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
 ver="$ver-$(/usr/bin/shasum "$DIR/more_details_patch.py" | cut -c1-8)"  # rebuild when the patch changes
 CACHE="$DIR/cache/$ver"
-options=(--patch-dir "$CACHE")
+options=(--sidebar-artwork "$DIR/sidebar-artwork")
 wallpaper="$HOME/.config/ghostty-wallpapers/wallpaper.conf"
 if [ -f "$wallpaper" ]; then options+=(--ghostty-wallpaper "$wallpaper"); fi
 if [ ! -f "$CACHE/.ok" ]; then
@@ -34,14 +34,14 @@ if [ ! -f "$CACHE/.ok" ]; then
     find "$DIR/cache" -mindepth 1 -maxdepth 1 ! -name "$ver" -exec rm -rf {} +
   else
     rm -rf "$CACHE"
-    if [ ! -f "$wallpaper" ]; then
+    if [ ! -f "$wallpaper" ] && [ ! -f "$DIR/sidebar-artwork/icons.json" ]; then
       unpatched "patch failed for $ver" "Couldn't apply the More details patch to ChatGPT $ver."
     fi
-    say "patch failed for $ver, using wallpaper only"
-    alert "More details unavailable. Starting with wallpaper only."
-    options=(--ghostty-wallpaper "$wallpaper")
+    say "patch failed for $ver, using local appearance settings only"
+    alert "More details unavailable. Starting with local appearance settings only."
   fi
 fi
+if [ -f "$CACHE/.ok" ]; then options+=(--patch-dir "$CACHE"); fi
 
 if running; then
   choice=$(/usr/bin/osascript -e 'button returned of (display dialog "ChatGPT is running without the launcher. Quit it and reopen with the launcher?" buttons {"Cancel", "Quit and Reopen"} default button 2 with title "ChatGPT More Details")' 2>/dev/null) || exit 0

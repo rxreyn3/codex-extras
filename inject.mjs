@@ -15,10 +15,13 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 const wallpaper = args['ghostty-wallpaper']
   ? (await import('./wallpaper.mjs')).followWallpaper(args['ghostty-wallpaper'], send, log)
   : null;
+const artwork = args['sidebar-artwork']
+  ? (await import('./sidebar-artwork.mjs')).followSidebarArtwork(args['sidebar-artwork'], send, log)
+  : null;
 const patched = args['patch-dir'] ? Object.fromEntries(
   fs.readdirSync(args['patch-dir']).filter((f) => f.endsWith('.js')).map((f) => [f, fs.readFileSync(path.join(args['patch-dir'], f)).toString('base64')]),
 ) : {};
-if (!wallpaper && Object.keys(patched).length === 0) throw new Error(`no patched bundles in ${args['patch-dir']}`);
+if (!wallpaper && !artwork && Object.keys(patched).length === 0) throw new Error(`no patched bundles in ${args['patch-dir']}`);
 const patterns = Object.keys(patched).map((f) => ({
   urlPattern: process.platform === 'win32' ? `app://-/assets/*${f}` : `*/${f}`, // lazy chunks are in assets/async/
   requestStage: 'Response',
@@ -93,15 +96,16 @@ async function onEvent({ method, params, sessionId }) {
         if (result.error) log('ERROR: interception failed', JSON.stringify(result.error));
       }
       // Page.enable may wait for the renderer. Let it resume before waiting for a response.
-      if (wallpaper) send('Page.enable', {}, target).then(({ error }) => {
-        if (error) log('Wallpaper page events unavailable', error.code);
+      if (wallpaper || artwork) send('Page.enable', {}, target).then(({ error }) => {
+        if (error) log('Page events unavailable', error.code);
       });
     }
     if (waitingForDebugger) await send('Runtime.runIfWaitingForDebugger', {}, target);
   } else if (method === 'Page.domContentEventFired') {
-    await wallpaper?.ready(sessionId);
+    await Promise.all([wallpaper?.ready(sessionId), artwork?.ready(sessionId)]);
   } else if (method === 'Target.detachedFromTarget') {
     wallpaper?.detach(params.sessionId);
+    artwork?.detach(params.sessionId);
   } else if (method === 'Fetch.requestPaused') {
     const { requestId, request, responseStatusCode, responseHeaders = [] } = params;
     const name = request.url.split(/[?#]/)[0].split('/').pop();
@@ -133,4 +137,4 @@ async function onEvent({ method, params, sessionId }) {
 
 const attach = await send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
 clearTimeout(startupTimeout);
-log('launched', app, attach.error ? `auto-attach failed: ${JSON.stringify(attach.error)}` : patterns.length ? 'with More details patch' : 'with wallpaper only');
+log('launched', app, attach.error ? `auto-attach failed: ${JSON.stringify(attach.error)}` : patterns.length ? 'with More details patch' : 'with local appearance settings only');

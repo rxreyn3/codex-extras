@@ -1,0 +1,9 @@
+{
+  "enabled": true,
+  "projectNames": {
+    "Orbit Workshop": "orbit.svg"
+  },
+  "sectionNames": {
+    "Beacon Notes": "beacon.png"
+  }
+}

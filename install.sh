@@ -54,9 +54,16 @@ bash -n "$STAGE/launch.sh" || die "generated launch.sh has a syntax error."
 
 # ---------------------------------------------------------------- install
 # install(1) unlinks each old file first, so a running launcher keeps its copy intact.
-mkdir -p "$DIR"
-install -m 644 "$SRC/more_details_patch.py" "$SRC/inject.mjs" "$SRC/wallpaper.mjs" "$SRC/spawn_disclaim.c" "$DIR/"
+mkdir -p "$DIR/sidebar-artwork"
+install -m 644 "$SRC/more_details_patch.py" "$SRC/inject.mjs" "$SRC/wallpaper.mjs" "$SRC/sidebar-artwork.mjs" "$SRC/spawn_disclaim.c" "$DIR/"
 install -m 755 "$STAGE/spawn_disclaim" "$STAGE/launch.sh" "$DIR/"
+for source in "$SRC/sidebar-artwork/"{icons.example.json,orbit.svg,beacon.png,devicon-*.svg,lucide-*.svg,*-LICENSE.txt}; do
+  sample=${source##*/}
+  target="$DIR/sidebar-artwork/$sample"
+  if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+    cp -n "$source" "$target"
+  fi
+done
 echo "Installed to $DIR"
 
 mkdir -p "$HOME/Applications"
