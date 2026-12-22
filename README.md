@@ -99,8 +99,8 @@ This removes the support folder and the launcher. ChatGPT itself was never chang
 - **The shortcut only works while ChatGPT is frontmost.** 26.1007 removed the standalone Quick Chat window from the main process, so it can't be a global shortcut.
 - **You must launch ChatGPT with "ChatGPT More Details".** Opening ChatGPT any other way (its own icon, Spotlight, a login item) starts it unpatched. The same goes for ChatGPT restarting itself, for example to install an update: quit it and reopen it with the launcher.
 - **Updates are handled automatically, or fall back to unpatched.** After a ChatGPT update, the next launch re-patches the new version. If OpenAI has changed the code enough that the patch no longer matches, you get a notification and ChatGPT opens normally, without the patch.
-- **Needs ChatGPT 26.1204 or later.** The patcher follows the current app and drops support for older builds as they change. For an older ChatGPT, use the version of this repo from around that release.
-- **Tested on ChatGPT 26.1204.51411 (36969) and 26.1209.32027 (39845)** on macOS.
+- **Needs ChatGPT 26.1212 or later.** The patcher follows the current app and drops support for older builds as they change. For an older ChatGPT, use the version of this repo from around that release.
+- **Patch generation verified on macOS** with ChatGPT 26.1212.21740 (41015), 26.1212.42035 (42895), 26.1215.22330 (43690) and 26.1215.61830 (46709).
 
 ## macOS troubleshooting
 
