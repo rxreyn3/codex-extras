@@ -4,7 +4,7 @@
 ChatGPT/Codex desktop 26.1007.x dropped the `onMoreDetails` wiring from the
 Codex thread selection overlay and deleted the "start Quick Chat from selected
 text" helper (see openai/codex#52483). This script ports the 26.1002.52244
-implementation back into the 26.1212 and 26.1215 desktop apps:
+implementation back into the 26.1212, 26.1215 and 26.1218 desktop apps:
 
   * The Quick Chat state module gets the selected-text Quick Chat starter back.
     It sends "Tell me more about this" with the selection + source message as a
@@ -380,7 +380,7 @@ SUBMIT_RE = (rf"let {I}=e\.get\((?P<model>{M}),(?P<cid>{I})\)(?:,[^;]*)?;e\.set\
              rf"try\{{let(?: |\{{[^{{}}]*\}}=(?:{M}|function\([^)]*\)\{{[^\n]*?\}})\(e,(?P=cid),[^;]*?\),)"
              rf"(?P<hints>{I})={I}\?\?e\.get\({M},(?P=cid)\),"
              rf"{I}=null=={I}\|\|0===(?P<prompt>{I})\.trim\(\)\.length\?void 0:(?P<build>{M})\(\{{"
-             rf"(?:{I}:{I},)*messageMetadata:{I},oneTurnDeveloperInstructions:{I},prompt:(?P=prompt),"
+             rf"(?:{I}:{I},)*messageMetadata:{I},(?:extraDeveloperInstructions:{I},)?oneTurnDeveloperInstructions:{I},prompt:(?P=prompt),"
              rf"systemHints:(?P=hints)(?:,targetedReply:{I})?\}}\),(?:[^;]*?,)?{I}=await (?P<send>{M})\(e,\{{"
              rf"(?:\.\.\.{I},|{I}:{I},)*conversationId:(?P=cid),")
 
@@ -426,7 +426,9 @@ def patch_core(b):
     toggle, bo, session = m.group(1), m.group(2), m.group(3)
     body = src[m.end() - core.start:src.index("}function ", m.end() - core.start)]
     show = one(rf"({I})\(e,r\.hasConversation\)", body, "quick chat toggle's show call").group(1)
-    visible = one(rf"function {re.escape(show)}\(e,t\)\{{let n=!e\.get\(({I})\);e\.set\(\1,!0\),e\.set\({I},n&&!t\?"
+    # 26.1218 inserts a compiler directive before the visibility update.
+    visible = one(rf'function {re.escape(show)}\(e,t\)\{{(?:"use owl ic[0-9]+:[0-9]+";)?'
+                  rf"let n=!e\.get\(({I})\);e\.set\(\1,!0\),e\.set\({I},n&&!t\?"
                   rf"\"welcome\":\"recent\"\),e\.set\(({I}),!0\)\}}", src, "quick chat visibility atom").group(2)
     opener, newid = session_opener(src)
     mark = one(rf"function ({I})\(e,t,n=\{{\}}\)\{{if\(!e\.get\({re.escape(bo)},{QC}\)\.isCapable\)return;let r=e\.get\("
@@ -526,9 +528,17 @@ def splice(text, base, edits):
     return text
 
 
+# 26.1218 calls useIntl immediately after unpacking the selection menu props.
+MENU_INTL_RE = (rf"conversationTerminology:{I},(?:{I}:{I},)*onMoreDetails:{I},"
+                rf"(?:{I}:{I},)*resume:({I}),selectedText:{I},selectionRange:{I}\}}={I},"
+                rf"{I}=({M})\(\);{I}\[0\]!==\1\?")
+
+
 def patch_overlays(b, core):
-    intl = {ref(b, mod, m.group(2)) for mod, m in b.find(USE_INTL_RE, "useIntl in selection menu",
-                                                       "conversationTerminology:", count=None)}
+    hint = "conversationTerminology:"
+    b.scan([hint])
+    pattern = MENU_INTL_RE if any(re.search(MENU_INTL_RE, b.source(c)) for c in b.hits[hint]) else USE_INTL_RE
+    intl = {ref(b, mod, m.group(2)) for mod, m in b.find(pattern, "useIntl in selection menu", hint, count=None)}
     if len(intl) != 1:
         raise PatchError(f"useIntl in selection menu: expected 1 hook, found {sorted(intl)}")
     use_intl = req(*intl.pop())
