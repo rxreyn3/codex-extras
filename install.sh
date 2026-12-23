@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the "ChatGPT More Details" launcher, a workaround for openai/codex#52483.
+# Install the "Codex Extras" launcher, a workaround for openai/codex#52483.
 # Nothing in /Applications/ChatGPT.app is modified. Re-run to update; ./uninstall.sh to remove.
 set -euo pipefail
 
@@ -7,7 +7,7 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 APP="/Applications/ChatGPT.app"
 REL="Library/Application Support/codex-more-details"
 DIR="$HOME/$REL"
-LAUNCHER="$HOME/Applications/ChatGPT More Details.app"
+LAUNCHER="$HOME/Applications/Codex Extras.app"
 PY=/usr/bin/python3  # launch.sh uses this one, so check it rather than whatever python3 is on PATH
 
 die() { echo "error: $*" >&2; exit 1; }
@@ -34,6 +34,10 @@ echo "ChatGPT $version, Node.js $("$NODE" --version) at $NODE"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
+if [ -e "$LAUNCHER" ] && ! osadecompile "$LAUNCHER" 2>/dev/null | grep -Fq "$REL/launch.sh"; then
+  die "Another application already exists at $LAUNCHER"
+fi
+
 echo "Checking that the patch applies (dry run)..."
 PATH="$(dirname "$NODE"):$PATH" "$PY" -I "$SRC/more_details_patch.py" --app "$APP" --emit "$STAGE/dry-run" \
   || die "the patch doesn't apply to ChatGPT $version. Nothing was installed."
@@ -52,6 +56,20 @@ with open(dst, "w") as f:
 EOF
 bash -n "$STAGE/launch.sh" || die "generated launch.sh has a syntax error."
 
+bundle="$STAGE/Codex Extras.app"
+osacompile -o "$bundle" -e \
+  'do shell script "nohup " & quoted form of (POSIX path of (path to home folder) & "'"$REL"'/launch.sh") & " >/dev/null 2>&1 &"'
+# Replace both the modern asset catalog and the legacy AppleScript icon.
+resources="$bundle/Contents/Resources"
+if [ -f "$resources/Assets.car" ]; then mv "$resources/Assets.car" "$STAGE/"; fi
+plist="$bundle/Contents/Info.plist"
+if /usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$plist" >/dev/null 2>&1; then
+  /usr/libexec/PlistBuddy -c 'Delete :CFBundleIconName' "$plist"
+fi
+install -m 644 "$SRC/Extras.icns" "$resources/applet.icns"
+codesign --force --sign - "$bundle"
+codesign --verify --strict "$bundle"
+
 # ---------------------------------------------------------------- install
 # install(1) unlinks each old file first, so a running launcher keeps its copy intact.
 mkdir -p "$DIR/sidebar-artwork"
@@ -67,11 +85,19 @@ done
 echo "Installed to $DIR"
 
 mkdir -p "$HOME/Applications"
-rm -rf "$LAUNCHER"
-osacompile -o "$LAUNCHER" -e \
-  'do shell script "nohup " & quoted form of (POSIX path of (path to home folder) & "'"$REL"'/launch.sh") & " >/dev/null 2>&1 &"'
+legacy="$HOME/Applications/ChatGPT More Details.app"
+if [ -e "$LAUNCHER" ]; then
+  mv "$LAUNCHER" "$STAGE/previous.app"
+fi
+if ! mv "$bundle" "$LAUNCHER"; then
+  if [ -e "$STAGE/previous.app" ]; then mv "$STAGE/previous.app" "$LAUNCHER"; fi
+  die "Could not install $LAUNCHER"
+fi
+if [ -d "$legacy" ] && [ ! -L "$legacy" ] && osadecompile "$legacy" 2>/dev/null | grep -Fq "$REL/launch.sh"; then
+  mv "$legacy" "$STAGE/legacy.app"
+fi
 echo "Created $LAUNCHER"
 
 echo
-echo "Done. Start ChatGPT with \"ChatGPT More Details\" (in ~/Applications, or search for it in Spotlight)."
+echo "Done. Start ChatGPT with \"Codex Extras\" (in ~/Applications, or search for it in Spotlight)."
 echo "The first launch of each ChatGPT version takes a few extra seconds to build the patch."

@@ -11,7 +11,7 @@ LOG="$DIR/launcher.log"
 export PATH="$(dirname "$NODE"):$PATH"
 
 say() { echo "$(date '+%F %T') $*" >>"$LOG"; }
-alert() { /usr/bin/osascript -e "display notification \"$1\" with title \"ChatGPT More Details\"" >/dev/null 2>&1; }
+alert() { /usr/bin/osascript -e "display notification \"$1\" with title \"Codex Extras\"" >/dev/null 2>&1; }
 running() { pgrep -f "^$BIN" >/dev/null; }
 unpatched() { say "$1; opening ChatGPT unpatched"; alert "$2 Opening ChatGPT normally."; open -a "$APP"; exit 0; }
 
@@ -44,7 +44,7 @@ fi
 if [ -f "$CACHE/.ok" ]; then options+=(--patch-dir "$CACHE"); fi
 
 if running; then
-  choice=$(/usr/bin/osascript -e 'button returned of (display dialog "ChatGPT is running without the launcher. Quit it and reopen with the launcher?" buttons {"Cancel", "Quit and Reopen"} default button 2 with title "ChatGPT More Details")' 2>/dev/null) || exit 0
+  choice=$(/usr/bin/osascript -e 'button returned of (display dialog "ChatGPT is running without the launcher. Quit it and reopen with the launcher?" buttons {"Cancel", "Quit and Reopen"} default button 2 with title "Codex Extras")' 2>/dev/null) || exit 0
   [ "$choice" = "Quit and Reopen" ] || exit 0
   /usr/bin/osascript -e 'tell application id "com.openai.codex" to quit' >/dev/null 2>&1
   for _ in $(seq 1 60); do running || break; sleep 0.5; done
