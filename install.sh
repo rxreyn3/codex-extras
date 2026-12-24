@@ -73,6 +73,7 @@ codesign --verify --strict "$bundle"
 # ---------------------------------------------------------------- install
 # install(1) unlinks each old file first, so a running launcher keeps its copy intact.
 mkdir -p "$DIR/sidebar-artwork"
+mkdir -p "$HOME/Pictures/Codex Extras/Wallpapers" || echo "Wallpaper folder unavailable. You can create it later." >&2
 install -m 644 "$SRC/more_details_patch.py" "$SRC/inject.mjs" "$SRC/wallpaper.mjs" "$SRC/sidebar-artwork.mjs" "$SRC/spawn_disclaim.c" "$DIR/"
 install -m 755 "$STAGE/spawn_disclaim" "$STAGE/launch.sh" "$DIR/"
 for source in "$SRC/sidebar-artwork/"{icons.example.json,orbit.svg,beacon.png,devicon-*.svg,lucide-*.svg,*-LICENSE.txt}; do

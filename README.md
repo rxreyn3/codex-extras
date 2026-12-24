@@ -19,9 +19,15 @@
 
 Select text in a Codex reply and choose **More details**. Quick Chat opens with the selection and its source message attached, so you can dig into a line of code without losing your place.
 
+![The sunset conversation stays on the left while Quick Chat explains it on the right](docs/quick-chat.png)
+
+On supported macOS builds, Quick Chat opens in a **right-hand tab** alongside your other side chats. Choose **More details** again to bring it back. Close the tab with **×**. If the app cannot open the tab, Quick Chat falls back to the floating window.
+
 Toggle Quick Chat with <kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> on macOS or <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> on Windows while the app is focused.
 
 ## Make it yours on macOS
+
+![Custom section and project icons next to a wallpaper spanning the sidebar and chat](docs/appearance.png)
 
 <p align="center">
   <a href="docs/appearance.md#sidebar-icons">
@@ -38,7 +44,7 @@ Toggle Quick Chat with <kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> on macOS
 
 **[Sidebar icons](docs/appearance.md#sidebar-icons)** · Let Codex Extras pick from 64 icons or add your own SVGs and PNGs. Automatic picks stick with each project and custom section, even after a rename.
 
-**[Wallpaper](docs/appearance.md#wallpaper)** · Stretch one image across the sidebar and chats. If you rotate wallpapers in Ghostty, Codex Extras can follow along.
+**[Wallpaper](docs/appearance.md#wallpaper)** · Drop a JPEG, PNG or WebP into **Pictures → Codex Extras → Wallpapers**. One image spans the sidebar and chats. Add more to rotate every 30 minutes. No extra app required.
 
 ## Quick start on macOS
 
@@ -54,4 +60,4 @@ Open **Codex Extras** from Spotlight. To switch back, quit ChatGPT and open it f
 
 ---
 
-[Compatibility and troubleshooting](docs/setup.md#compatibility-and-troubleshooting) · [Uninstall](docs/setup.md#uninstall) · [Credits and licenses](docs/credits.md)
+[Compatibility and troubleshooting](docs/setup.md#compatibility-and-troubleshooting) · [Uninstall](docs/setup.md#uninstall) · [MIT license](LICENSE) · [Icon credits](docs/credits.md)

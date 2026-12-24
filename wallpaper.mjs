@@ -2,10 +2,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // Read only the managed Ghostty entry. Never pass a path or arbitrary CSS to the page.
-export function readWallpaper(file) {
+function ghosttyImage(file) {
   const match = fs.readFileSync(file, 'utf8').match(/^background-image\s*=\s*(".*")\s*$/m);
   if (!match) throw new Error('incomplete wallpaper entry');
-  const image = JSON.parse(match[1]);
+  return JSON.parse(match[1]);
+}
+
+export function readWallpaper(file) {
+  return readImage(ghosttyImage(file));
+}
+
+function readImage(image) {
   const type = new Map([['.jpg', 'jpeg'], ['.jpeg', 'jpeg'], ['.png', 'png'], ['.webp', 'webp']])
     .get(path.extname(image).toLowerCase());
   if (!type || !path.isAbsolute(image)) throw new Error('unsupported wallpaper');
@@ -25,6 +32,10 @@ async function mainDocument() {
 }
 
 async function paint(url) {
+  if (!url) {
+    this.getElementById('codex-ghostty-wallpaper')?.remove();
+    return true;
+  }
   const image = new Image();
   image.src = url;
   await image.decode();
@@ -62,11 +73,11 @@ async function paint(url) {
   return !!pane && getComputedStyle(pane, '::after').backgroundImage.startsWith('url(');
 }
 
-export function followWallpaper(file, send, log) {
+export function followWallpaper(file, send, log, folder) {
   const pages = new Set();
-  let current;
+  let current = null, selected, signature;
   async function apply(session) {
-    if (!current) return;
+
     const doc = await send('Runtime.evaluate', { expression: '(' + mainDocument + ')()', awaitPromise: true }, session);
     const objectId = doc.result?.result?.objectId;
     if (!objectId || !pages.has(session)) return;
@@ -77,15 +88,48 @@ export function followWallpaper(file, send, log) {
     if (result.result?.result?.value !== true) log('Wallpaper update failed');
     else log('Wallpaper applied');
   }
-  function refresh() {
-    try { current = readWallpaper(file); }
-    catch (error) { log('Wallpaper unavailable', error.code ?? 'invalid entry'); return; }
-    for (const session of pages) apply(session);
+  function choose(advance) {
+    if (folder && fs.existsSync(folder)) {
+      if (fs.existsSync(path.join(folder, 'off.txt'))) return;
+      const names = fs.readdirSync(folder, { withFileTypes: true })
+        .filter(entry => entry.isFile() && !entry.name.startsWith('.') && /\.(jpe?g|png|webp)$/i.test(entry.name))
+        .map(entry => path.join(folder, entry.name)).sort();
+      if (names.length) {
+        const index = names.indexOf(selected);
+        return names[index < 0 ? 0 : (index + Number(advance)) % names.length];
+      }
+    }
+    if (file && fs.existsSync(file)) return ghosttyImage(file);
   }
+
+  async function refresh(advance = false) {
+    try {
+      const next = choose(advance);
+      const stat = next && fs.statSync(next);
+      const key = stat && [stat.ino, stat.size, stat.mtimeMs].join('/');
+      if (next === selected && signature === key) return;
+      current = next ? readImage(next) : null;
+      selected = next;
+      signature = key;
+      await Promise.all([...pages].map(apply));
+    } catch (error) {
+      log('Wallpaper unavailable', error.code ?? 'invalid entry');
+    }
+  }
+  const rotate = () => refresh(true);
+  const changed = () => refresh();
   refresh();
-  fs.watchFile(file, { interval: 1000, persistent: false }, refresh);
+  const sources = [file, folder].filter(Boolean);
+  for (const source of sources) fs.watchFile(source, { interval: 1000, persistent: false }, changed);
+  const timer = folder && setInterval(rotate, 30 * 60 * 1000).unref();
   return {
-    ready(session) { pages.add(session); return apply(session); },
+    ready(session) { pages.add(session); if (current) return apply(session); },
     detach(session) { pages.delete(session); },
+    refresh, rotate,
+    stop() {
+      clearInterval(timer);
+      for (const source of sources) fs.unwatchFile(source, changed);
+      pages.clear();
+    },
   };
 }

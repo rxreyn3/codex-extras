@@ -12,8 +12,8 @@ const app = args.app ?? '/Applications/ChatGPT.app';
 const binary = path.join(app, process.platform === 'win32' ? 'ChatGPT.exe' : 'Contents/MacOS/ChatGPT');
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
-const wallpaper = args['ghostty-wallpaper']
-  ? (await import('./wallpaper.mjs')).followWallpaper(args['ghostty-wallpaper'], send, log)
+const wallpaper = args['wallpaper-dir'] || args['ghostty-wallpaper']
+  ? (await import('./wallpaper.mjs')).followWallpaper(args['ghostty-wallpaper'], send, log, args['wallpaper-dir'])
   : null;
 const artwork = args['sidebar-artwork']
   ? (await import('./sidebar-artwork.mjs')).followSidebarArtwork(args['sidebar-artwork'], send, log)

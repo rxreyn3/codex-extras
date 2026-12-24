@@ -122,3 +122,45 @@ test('one stationary wallpaper spans the split without clearing controls or othe
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     assert.match(output, /<body>PASS<\/body>/);
   });
+
+test('folder takes priority, rotates, falls back to Ghostty and turns off independently', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'extras-'));
+  const folder = path.join(root, 'Wallpapers');
+  fs.mkdirSync(folder);
+  const config = path.join(root, 'wallpaper.conf');
+  const sent = [];
+  const watcher = followWallpaper(config, async (method, params) => {
+    if (method === 'Runtime.callFunctionOn') sent.push(params.arguments[0].value);
+    return { result: { result: { objectId: 'document', value: true } } };
+  }, () => {}, folder);
+  t.after(() => { watcher.stop(); fs.rmSync(root, {recursive:true}); });
+  await watcher.ready('main');
+  assert.deepEqual(sent, []);
+  const image = name => fs.writeFileSync(path.join(folder, name), name);
+  const last = () => Buffer.from(sent.at(-1).split(',')[1], 'base64').toString();
+  image('a.jpg');
+  image('notes.txt');
+  await watcher.refresh();
+  assert.equal(last(), 'a.jpg');
+  await watcher.rotate();
+  assert.equal(sent.length, 1);
+  image('b.WEBP');
+  fs.writeFileSync(config, 'background-image = ' + JSON.stringify(path.join(root, 'shared.png')));
+  fs.writeFileSync(path.join(root, 'shared.png'), 'shared');
+  await watcher.rotate();
+  assert.equal(last(), 'b.WEBP');
+  await watcher.rotate();
+  assert.equal(last(), 'a.jpg');
+  for (const name of ['a.jpg', 'b.WEBP']) fs.unlinkSync(path.join(folder, name));
+  await watcher.refresh();
+  assert.equal(last(), 'shared');
+  image('off.txt');
+  await watcher.refresh();
+  assert.equal(sent.at(-1), null);
+  fs.unlinkSync(path.join(folder, 'off.txt'));
+  await watcher.refresh();
+  assert.equal(last(), 'shared');
+  fs.unlinkSync(config);
+  await watcher.refresh();
+  assert.equal(sent.at(-1), null);
+});

@@ -40,12 +40,17 @@ If you already have `icons.json`, set both options to `true`. As each project or
 
 ## Wallpaper
 
-Create `~/.config/ghostty-wallpapers/wallpaper.conf` before launch with a quoted absolute path to a JPEG, PNG or WebP.
+On macOS, the installer creates **Pictures → Codex Extras → Wallpapers** in your home folder. In Finder, press **⌘ Shift G** and paste `~/Pictures/Codex Extras/Wallpapers` to open it.
 
-```ini
-background-image = "/absolute/path/to/wallpaper.jpg"
-```
+- **One image** stays in place. Use a JPEG, PNG or WebP directly in the folder.
+- **Several images** rotate in filename order every 30 minutes while Codex Extras is running. Each launch starts with the first file.
+- **An empty folder** uses the standard background unless you already have the Ghostty setup below.
+- **Turn off wallpaper** by creating an empty file named `off.txt` in the folder. Remove it to resume.
 
-The image fills the window at 10% opacity behind the sidebar and 18% behind chats. The launcher watches the config file, so an existing Ghostty wallpaper rotator works too. Ghostty can be closed. To disable wallpaper, move the config aside and relaunch. Moving a shared config also affects Ghostty.
+Adding or removing files takes effect in about a second. The image spans the window at 10% opacity behind the sidebar and 18% behind chats. Uninstalling leaves your pictures in place.
+
+### Optional Ghostty sync
+
+With the folder empty, Codex Extras follows changes to `~/.config/ghostty-wallpapers/wallpaper.conf`. It reads a quoted absolute path such as `background-image = "/absolute/path/to/wallpaper.jpg"`. Ghostty can be closed. Adding a local wallpaper or using `off.txt` overrides sync without changing Ghostty.
 
 [Back to Codex Extras](../README.md)

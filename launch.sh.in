@@ -24,9 +24,10 @@ plist="$APP/Contents/Info.plist"
 ver="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")-$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")"
 ver="$ver-$(/usr/bin/shasum "$DIR/more_details_patch.py" | cut -c1-8)"  # rebuild when the patch changes
 CACHE="$DIR/cache/$ver"
-options=(--sidebar-artwork "$DIR/sidebar-artwork")
+folder="$HOME/Pictures/Codex Extras/Wallpapers"
+options=(--sidebar-artwork "$DIR/sidebar-artwork" --wallpaper-dir "$folder")
 wallpaper="$HOME/.config/ghostty-wallpapers/wallpaper.conf"
-if [ -f "$wallpaper" ]; then options+=(--ghostty-wallpaper "$wallpaper"); fi
+options+=(--ghostty-wallpaper "$wallpaper")
 if [ ! -f "$CACHE/.ok" ]; then
   rm -rf "$CACHE"
   if /usr/bin/python3 -I "$DIR/more_details_patch.py" --app "$APP" --emit "$CACHE" >>"$LOG" 2>&1; then
@@ -34,7 +35,9 @@ if [ ! -f "$CACHE/.ok" ]; then
     find "$DIR/cache" -mindepth 1 -maxdepth 1 ! -name "$ver" -exec rm -rf {} +
   else
     rm -rf "$CACHE"
-    if [ ! -f "$wallpaper" ] && [ ! -f "$DIR/sidebar-artwork/icons.json" ]; then
+    shopt -s nullglob nocaseglob
+    images=("$folder"/*.{jpg,jpeg,png,webp})
+    if [ ! -f "$DIR/sidebar-artwork/icons.json" ] && { [ -f "$folder/off.txt" ] || { [ ! -f "$wallpaper" ] && [ "${#images[@]}" -eq 0 ]; }; }; then
       unpatched "patch failed for $ver" "Couldn't apply the More details patch to ChatGPT $ver."
     fi
     say "patch failed for $ver, using local appearance settings only"

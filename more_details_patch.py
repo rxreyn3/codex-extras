@@ -376,7 +376,10 @@ def session_opener(src):
 # 26.1201 added leading options, so the conversation id's name is captured and both calls may start with others.
 # 26.1204 first passes the metadata through a Focus-view step (off behind a flag), which More details doesn't need;
 # 26.1209 inlines that step and adds merged model-picker options for user-initiated sends, spread into the send call.
-SUBMIT_RE = (rf"let {I}=e\.get\((?P<model>{M}),(?P<cid>{I})\)(?:,[^;]*)?;e\.set\((?P<submitting>{M}),(?P=cid),!0\);"
+# 26.1218.51550 calls a model resolver that can reject an unavailable selection.
+SUBMIT_RE = (rf"let (?P<settings>{I})=(?:e\.get\((?P<model>{M})|(?P<resolver>{M})\(e\.get),"
+             rf"(?P<cid>{I})\)(?(resolver);if\(null==(?P=settings)\)return!1;let [^;]+|(?:,[^;]*)?);"
+             rf"e\.set\((?P<submitting>{M}),(?P=cid),!0\);"
              rf"try\{{let(?: |\{{[^{{}}]*\}}=(?:{M}|function\([^)]*\)\{{[^\n]*?\}})\(e,(?P=cid),[^;]*?\),)"
              rf"(?P<hints>{I})={I}\?\?e\.get\({M},(?P=cid)\),"
              rf"{I}=null=={I}\|\|0===(?P<prompt>{I})\.trim\(\)\.length\?void 0:(?P<build>{M})\(\{{"
@@ -420,6 +423,143 @@ OUTER_RE = (rf"function {I}\((?P<props>{I})\)\{{let (?:{I},)*(?P<t>{I})=\(0,(?P<
 
 # ------------------------------------------------------- Quick Chat state
 
+# The native paneBody accepts a portal target for both transcript and composer.
+# Keep the existing host (and its React providers) mounted across tab switches.
+DOCK_RE = (
+    rf"\{{paneBody:(?P<input>{I})\}}={I},(?P<scope>{I})=(?P<atoms>{I})\.g\({I}\.G\),"
+    rf"{I}={M}\(\),(?P<visible>{I})=(?P=atoms)\.y\((?P<core>{I})\.k\),"
+    rf"(?P<blocked>{I})=(?P=atoms)\.y\({I}\),{I}=(?P=atoms)\.y\({M}\),"
+    rf"(?P<state>{I})=(?P=atoms)\.y\({I}\),{I}=(?P=state)\.isPage\|\|(?P=state)\.isPreview,"
+    rf"{I}=!{I}&&!(?P=state)\.hiddenForPageContent,(?P<body>{I})=[^;]+;"
+    rf"(?P=state)\.isPage\?void 0===(?P=body)\|\|{I}\|\|\((?P=body)=null\):(?P=body)=void 0;"
+)
+
+DOCK_JS = r"""
+var __qcDocks=new Map;
+// Selection actions run in a thread scope. Match the shared session by identity.
+function __qcReveal(thread){
+  try{
+    const session=thread.get(SESSION);
+    if(session)for(const [app,reveal] of __qcDocks){
+      if(app.get(SESSION)===session)return reveal();
+    }
+  }catch(error){console.warn("[codex-extras] Cannot focus Quick Chat",error)}
+}
+function __qcDock(React,panel,scope,app,hide){
+  const id="codex-extras-quick-chat",body=document.createElement("div");
+  body.className="relative flex h-full min-h-0 flex-col px-4 pb-4";
+  function Component(){
+    const node=React.useRef(null),title=React.useRef(null);
+    React.useLayoutEffect(()=>{
+      node.current.appendChild(body);
+      // The native pane sends its history and new-chat controls to this slot.
+      const slot=__qcReq("vVjq").c,header=title.current;
+      if(scope.get(slot)==null)scope.set(slot,header);
+      return ()=>{
+        body.remove();
+        if(scope.get(slot)===header)scope.set(slot,null);
+      };
+    },[]);
+    return React.createElement("div",{className:"flex h-full min-h-0 flex-col"},
+      React.createElement("div",{ref:title,className:"flex shrink-0 items-center justify-between px-4"}),
+      React.createElement("div",{ref:node,className:"min-h-0 flex-1"}));
+  }
+  const type={kind:id,Component,isAvailable:()=>true,showInNewTabLauncher:false};
+  const owned=()=>scope.get(panel.tabs$).some(t=>t.tabId===id&&t.tabType===type);
+  const reveal=()=>{
+    if(!owned())return false;
+    panel.activateTab(scope,id);
+    return true;
+  };
+  function dispose(){
+    if(__qcDocks.get(app)!==reveal)return;
+    __qcDocks.delete(app);
+    try{if(owned())panel.closeTab(scope,id,{recordCloseUndo:false})}
+    catch(error){console.warn("[codex-extras] Cannot close Quick Chat tab",error)}
+  }
+  function mount(fallback){
+    function fail(){
+      if(__qcDocks.get(app)!==reveal)return;
+      dispose();
+      fallback();
+    }
+    try{
+      if(scope.get(panel.tabs$).some(t=>t.tabId===id))return fallback();
+      __qcDocks.set(app,reveal);
+      panel.openTab(scope,type,{id,title:"Quick Chat",props:{},preserveExistingTabs:true,
+        requiresWorkspaceReady:false,revealAndFocus:true,canUndoClose:()=>false,
+        onRenderError:fail,onClose:()=>{
+          if(__qcDocks.get(app)!==reveal)return;
+          __qcDocks.delete(app);
+          hide(app);
+        }});
+      if(!owned())return fail();
+      // A refused or unrenderable tab must never swallow the conversation.
+      const timer=setTimeout(()=>{
+        if(!body.isConnected&&scope.get(panel.activeTab$)?.tabId===id)fail();
+      },2000);
+      return ()=>{clearTimeout(timer);dispose()};
+    }catch(error){
+      console.warn("[codex-extras] Quick Chat tab unavailable",error);
+      if(__qcDocks.get(app)===reveal)fail();else fallback();
+    }
+  }
+  return {body,mount};
+}
+function __qcUsePane(React,panel,scope,app,enabled){
+  const [failed,setFailed]=React.useState(null);
+  const dock=React.useMemo(()=>enabled?__qcDock(React,panel,scope,app,CLOSE):null,
+    [enabled,panel,scope,app]);
+  React.useLayoutEffect(()=>{
+    if(dock&&dock!==failed)return dock.mount(()=>setFailed(dock));
+  },[dock,failed]);
+  return dock&&dock!==failed?dock.body:undefined;
+}
+"""
+
+
+def supports_dock(b):
+    # Check the native portal and panel methods before enabling the host hook.
+    for mid, hint, markers in (
+        ("n4ib", "dockedTitle:", ('("vVjq")', "paneBody:", ".createPortal)", "renderComposer:", "inPane:")),
+        ("yA04", "preserveExistingTabs", ("activateTab:", "openTab:", "closeTab:", "tabs$:", "activeTab$:")),
+    ):
+        b.scan([hint])
+        if not any(mod.id == mid and all(marker in b.text(mod) for marker in markers)
+                   for chunk in b.hits[hint] for mod in b.modules(chunk)):
+            return False
+    return True
+
+
+def dock_host(text, react, core_id):
+    # Only use the known panel and session contracts. Older builds retain the overlay.
+    m = re.search(DOCK_RE, text)
+    if not m or core_id != "etAd" or not all('("' + key + '")' in text for key in
+                                              ("yA04", "K9HU", "HDKH", "KQsa")):
+        return text
+    state, core, atoms = m["state"], m["core"], m["atoms"]
+    # The portal moves the transcript and composer, but the floating surface
+    # still paints its frame and menu. Suppress only their original DOM parent.
+    tail = text[m.end():]
+    marker = '"data-quick-chat-host":!0'
+    shell = rf'inert:!(?P<active>{I}),style:\{{visibility:{re.escape(state)}\.hiddenForPageContent\?'
+    if tail.count(marker) != 1:
+        return text
+    before, marker, props = tail.partition(marker)
+    if len(re.findall(shell, props)) != 1:
+        return text
+    props = re.sub(shell, rf'inert:!!__qcPane||!\g<active>,style:__qcPane?{{display:"none"}}:'
+                          rf'{{visibility:{state}.hiddenForPageContent?', props)
+    hook = (
+        f'let __qcContext={atoms}.y({core}.g),__qcApp={atoms}.g(__qcReq("K9HU").u),'
+        f'__qcPane={core}.__qcUsePane({react},__qcReq("yA04").I,{m["scope"]},__qcApp,'
+        f'{m["visible"]}&&!{m["blocked"]}&&{state}.hasSession&&!{state}.isPreview&&'
+        f'(!{state}.isPage||__qcContext?.kind==="codex")&&void 0==={m["input"]});'
+        f'if(__qcPane){m["body"]}=__qcPane;'
+    )
+    return text[:m.end()] + hook + before + marker + props
+
+
 def patch_core(b):
     [(core, m)] = b.find(TOGGLE_RE, "quick chat toggle", 'chatgpt.quick-chat"}).isCapable)return;let n=')
     src = b.text(core)
@@ -451,8 +591,9 @@ def patch_core(b):
              "THREADHOST": thread_host}
 
     [(mod, m)] = b.find(SUBMIT_RE, "ChatGPT submit helper", "oneTurnDeveloperInstructions:")
-    for key, group in (("MODELSETTINGS", "model"), ("SUBMITTING", "submitting"), ("BUILDMESSAGES", "build"),
-                       ("SEND", "send")):
+    model = req(*ref(b, mod, m["resolver"] or m["model"]))
+    table["MODELSETTINGS"] = model if m["resolver"] else f"(get,id)=>get({model},id)"
+    for key, group in (("SUBMITTING", "submitting"), ("BUILDMESSAGES", "build"), ("SEND", "send")):
         table[key] = req(*ref(b, mod, m[group]))
     [(mod, m)] = b.find(PENDING_RE, "pending message atom", "commentAttachments:[],prompt:null")
     table["PENDING"], table["PENDINGEMPTY"] = req(*ref(b, mod, m["pending"])), req(*ref(b, mod, m["empty"]))
@@ -490,13 +631,14 @@ function __qcN(){return __qcT??=TABLE}
 function __qcCan(e){try{return e.get(BO,__qcCapKey).isCapable&&!e.get(DISABLED)}catch{return!1}}
 function __qcTrunc(e,t){let L=4e4,R=`\n\n… Codex conversation truncated …\n\n`,Z=`\n\n… selected text shown above …\n\n`;if(e.length<=L)return e;let n=e.indexOf(t);if(n===-1){let r=L-R.length,i=Math.floor(r/2),a=r-i;return`${e.slice(0,i)}${R}${e.slice(-a)}`}let r=n+t.length;return`${e.slice(Math.max(0,n-19983),n)}${Z}${e.slice(r,r+19984)}`}
 function __qcBusy(e,t){return e(SUBMITTING,t)||e(SERVERID,t)==null&&e(STREAMING,t)}
-async function __qcPrep(e,t,n){let r=t.selectedText.trim();if(r.length===0)return null;let i=__qcTrunc(t.selectedMessageText.trim()||r,r),o=[...await CODEXCONTEXT(e,{threadId:t.sourceConversationId,hostId:e.get(THREADHOST,t.sourceConversationId)}),`The user is referring to this in particular:\n${r}\n\n---\n\nThe selection appears in the following source message. Prioritize this source message over the broader conversation context:\n\n${i}`],a=e.get(MODELSETTINGS,n);return{model:a.slug,thinkingEffort:a.thinkingEffort,userCompletionMessages:BUILDMESSAGES({extraDeveloperInstructions:o,messageMetadata:{is_visually_hidden_from_conversation:!0,targeted_reply:r,targeted_reply_label:t.targetedReplyLabel},prompt:t.prompt})}}
-async function __qcStart(e,t){if(!e.get(BO,{name:`chatgpt.quick-chat`}).isCapable)return;let n=e.get(SESSION),i=n?.selectedTextSourceConversationId===t.sourceConversationId?n.conversationId:__qcPend.find(e=>e.sourceConversationId===t.sourceConversationId)?.conversationId??NEWID(),a={conversationId:i,sourceConversationId:t.sourceConversationId};__qcPend=[...__qcPend,a];let o;try{o=await __qcPrep(e,t,i)}finally{__qcPend=__qcPend.filter(e=>e!==a)}if(o==null)return;for(;__qcBusy(e.get,i);)await e.when(({get:e})=>!__qcBusy(e,i));if(!e.get(BO,{name:`chatgpt.quick-chat`}).isCapable)return;let s=e.get(SESSION),p={...PENDINGEMPTY,prompt:t.prompt};e.set(SUBMITTING,i,!0),e.set(PENDING,i,p),s?.conversationId===i?e.set(SESSION,{...s,selectedTextSourceConversationId:t.sourceConversationId}):(OPENSESSION(e,{conversationId:i}),e.set(SESSION,{...e.get(SESSION),selectedTextSourceConversationId:t.sourceConversationId})),SHOW(e,!0),MARKSTARTED(e,i);try{await SEND(e,{conversationId:i,model:o.model,prompt:t.prompt,thinkingEffort:o.thinkingEffort,userCompletionMessages:o.userCompletionMessages})}finally{e.get(PENDING,i)===p&&e.set(PENDING,i,PENDINGEMPTY),e.set(SUBMITTING,i,!1)}}
+async function __qcPrep(e,t,n){let r=t.selectedText.trim();if(r.length===0)return null;let i=__qcTrunc(t.selectedMessageText.trim()||r,r),o=[...await CODEXCONTEXT(e,{threadId:t.sourceConversationId,hostId:e.get(THREADHOST,t.sourceConversationId)}),`The user is referring to this in particular:\n${r}\n\n---\n\nThe selection appears in the following source message. Prioritize this source message over the broader conversation context:\n\n${i}`],a=MODELSETTINGS(e.get,n);if(null==a)return null;return{model:a.slug,thinkingEffort:a.thinkingEffort,userCompletionMessages:BUILDMESSAGES({extraDeveloperInstructions:o,messageMetadata:{is_visually_hidden_from_conversation:!0,targeted_reply:r,targeted_reply_label:t.targetedReplyLabel},prompt:t.prompt})}}
+async function __qcStart(e,t){if(!e.get(BO,{name:`chatgpt.quick-chat`}).isCapable)return;let n=e.get(SESSION),i=n?.selectedTextSourceConversationId===t.sourceConversationId?n.conversationId:__qcPend.find(e=>e.sourceConversationId===t.sourceConversationId)?.conversationId??NEWID(),a={conversationId:i,sourceConversationId:t.sourceConversationId};__qcPend=[...__qcPend,a];let o;try{o=await __qcPrep(e,t,i)}finally{__qcPend=__qcPend.filter(e=>e!==a)}if(o==null)return;for(;__qcBusy(e.get,i);)await e.when(({get:e})=>!__qcBusy(e,i));if(!e.get(BO,{name:`chatgpt.quick-chat`}).isCapable)return;let s=e.get(SESSION),p={...PENDINGEMPTY,prompt:t.prompt};e.set(SUBMITTING,i,!0),e.set(PENDING,i,p),s?.conversationId===i?e.set(SESSION,{...s,selectedTextSourceConversationId:t.sourceConversationId}):(OPENSESSION(e,{conversationId:i}),e.set(SESSION,{...e.get(SESSION),selectedTextSourceConversationId:t.sourceConversationId})),SHOW(e,!0),__qcReveal(e),MARKSTARTED(e,i);try{await SEND(e,{conversationId:i,model:o.model,prompt:t.prompt,thinkingEffort:o.thinkingEffort,userCompletionMessages:o.userCompletionMessages})}finally{e.get(PENDING,i)===p&&e.set(PENDING,i,PENDINGEMPTY),e.set(SUBMITTING,i,!1)}}
 var __qcKeyScopes=[];
 function __qcBindKeys(e,n,s){if(n!=null||!s)return;__qcKeyScopes.push(e);window.__qcKeysBound||(window.__qcKeysBound=!0,window.addEventListener(`keydown`,__qcOnKey,!0));return()=>{let t=__qcKeyScopes.lastIndexOf(e);t>=0&&__qcKeyScopes.splice(t,1)}}
 function __qcOnKey(t){if(t.repeat||t.code!==`Space`||t.ctrlKey)return;let m=t.metaKey&&t.shiftKey&&!t.altKey,o=t.altKey&&!t.metaKey&&!t.shiftKey;if(!m&&!o)return;let e=__qcKeyScopes[__qcKeyScopes.length-1];if(e==null)return;t.preventDefault(),t.stopPropagation();try{e.get(VISIBLE)&&e.get(SESSION)!=null?CLOSE(e):TOGGLE(e,{})}catch(n){console.error(`[more-details] Quick Chat shortcut failed`,n)}}
 function __qcMDRun(e,{selectedText:s,target:l,sourceConversationId:c,intl:I}){if(c==null)return;let m=I.formatMessage({id:`selectedTextOverlay.quickChatPrompt`,defaultMessage:`Tell me more about this`,description:`Prompt sent in Quick Chat when asking about selected text`}),b=I.formatMessage({id:`chatGptConversation.targetedReply.selectedText`,defaultMessage:`Selected text`,description:`Label shown above a Quick Chat message that replies to text selected in a Codex conversation`}),x=null;try{x=l==null?null:PLAINTEXT(l)}catch{}__qcStart(e,{isBackgroundSubagentsEnabled:!0,prompt:m,selectedMessageText:x?.plainText??l?.innerText??``,selectedText:s,sourceConversationId:c,targetedReplyLabel:b}).catch(n=>{console.error(`[Composer] selected text Quick Chat failed`,n);try{e.get(TOAST).danger(I.formatMessage({id:`selectedTextOverlay.quickChatError`,defaultMessage:`Failed to start chat`,description:`Toast shown when asking about selected text in chat fails`}),{errorAnalytics:{toastId:`selectedTextOverlay.quickChatError`}})}catch{}})}
 """
+    js += DOCK_JS
     # Everything the port calls goes through one table built at module scope, so the port's own locals can't
     # shadow a module name (single letters like `a` are both).
     js = re.sub(r"\b(" + "|".join(sorted(table, key=len, reverse=True)) + r")\b", lambda m: f"(0,__qcN().{m.group(1)})", js)
@@ -504,15 +646,19 @@ function __qcMDRun(e,{selectedText:s,target:l,sourceConversationId:c,intl:I}){if
     text = b.text(core)
     at = text.index("{") + 1
     b.set_text(core, text[:at] + js + text[at:])
-    for name in ("__qcMDRun", "__qcCan", "__qcBindKeys"):
+    for name in ("__qcMDRun", "__qcCan", "__qcBindKeys", "__qcUsePane"):
         export(b, core, name, name)
 
     # Register the shortcut while the host is mounted.
+    dock = os.name != "nt" and supports_dock(b)
     for host, _ in hosts:
         prelude(b, host, core.id)
         text = b.text(host)
         h = one(HOST_RE, text, "quick chat host")
         args = f"{h['store']},{h['owner']},{h['s']}"
+        if dock:
+            text = dock_host(text, h["react"], core.id)
+            h = one(HOST_RE, text, "quick chat host")
         b.set_text(host, text[:h.end()] + f"(0,{h['react']}.useEffect)(()=>__qcCore()?.__qcBindKeys({args}),[{args}]),"
                    + text[h.end():])
     return core, table
