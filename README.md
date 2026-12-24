@@ -6,13 +6,12 @@
 
 <p align="center">
   Ask about a line in a reply, give each project an icon, and bring your wallpaper into Codex.<br>
-  An unofficial launcher for ChatGPT Desktop.
+  An unofficial macOS launcher for ChatGPT Desktop.
 </p>
 
 <p align="center">
   <a href="docs/setup.md#install-on-macos"><strong>Install on macOS</strong></a> &nbsp; · &nbsp;
-  <a href="docs/appearance.md">Customize your workspace</a> &nbsp; · &nbsp;
-  <a href="docs/setup.md#install-on-windows">Windows (experimental)</a>
+  <a href="docs/appearance.md">Customize your workspace</a>
 </p>
 
 ## Ask about a passage
@@ -23,7 +22,7 @@ Select text in a Codex reply and choose **More details**. Quick Chat opens with 
 
 On supported macOS builds, Quick Chat opens in a **right-hand tab** alongside your other side chats. Choose **More details** again to bring it back. Close the tab with **×**. If the app cannot open the tab, Quick Chat falls back to the floating window.
 
-Toggle Quick Chat with <kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> on macOS or <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> on Windows while the app is focused.
+Toggle Quick Chat with <kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> while the app is focused.
 
 ## Make it yours on macOS
 

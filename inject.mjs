@@ -9,7 +9,7 @@ import path from 'node:path';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, a) => (v.startsWith('--') ? [...acc, [v.slice(2), a[i + 1]]] : acc), []));
 const app = args.app ?? '/Applications/ChatGPT.app';
-const binary = path.join(app, process.platform === 'win32' ? 'ChatGPT.exe' : 'Contents/MacOS/ChatGPT');
+const binary = path.join(app, 'Contents/MacOS/ChatGPT');
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
 const wallpaper = args['wallpaper-dir'] || args['ghostty-wallpaper']
@@ -23,45 +23,25 @@ const patched = args['patch-dir'] ? Object.fromEntries(
 ) : {};
 if (!wallpaper && !artwork && Object.keys(patched).length === 0) throw new Error(`no patched bundles in ${args['patch-dir']}`);
 const patterns = Object.keys(patched).map((f) => ({
-  urlPattern: process.platform === 'win32' ? `app://-/assets/*${f}` : `*/${f}`, // lazy chunks are in assets/async/
+  urlPattern: `*/${f}`, // lazy chunks are in assets/async/
   requestStage: 'Response',
 }));
 
 const command = args.helper ? [args.helper, binary] : [binary];
-const smoke = args['smoke-test-dir'];
-const childEnv = { ...process.env };
-if (smoke) {
-  childEnv.CODEX_ELECTRON_USER_DATA_PATH = path.resolve(smoke, 'app-data');
-  childEnv.CODEX_HOME = path.resolve(smoke, 'codex-home');
-}
-const child = spawn(command[0], [...command.slice(1), '--remote-debugging-pipe',
-  ...(smoke ? [`--user-data-dir=${childEnv.CODEX_ELECTRON_USER_DATA_PATH}`] : [])], {
-  stdio: ['ignore', 'ignore', smoke ? 'pipe' : 'ignore', 'pipe', 'pipe'], windowsHide: true, env: childEnv,
+const child = spawn(command[0], [...command.slice(1), '--remote-debugging-pipe'], {
+  stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'],
 });
-if (smoke) child.stderr.on('data', (chunk) => {
-  fs.mkdirSync(smoke, { recursive: true });
-  fs.appendFileSync(path.join(smoke, 'test-app.log'), chunk);
-});
-let completed = false;
-let checking = false;
 child.on('error', (error) => { log('launch failed', error.message); process.exit(1); });
-child.on('exit', (code, signal) => { log('ChatGPT exited', code ?? signal); process.exit(smoke && !completed ? 1 : (code ?? 0)); });
+child.on('exit', (code, signal) => { log('ChatGPT exited', code ?? signal); process.exit(code ?? 0); });
 const toBrowser = child.stdio[3], fromBrowser = child.stdio[4];
 toBrowser.on('error', () => {});
 
 let nextId = 0, buffer = '';
 const pending = new Map();
-const served = new Set();
 const startupTimeout = setTimeout(() => {
   log('ERROR: DevTools did not become ready within 30 seconds');
-  if (smoke) child.kill();
   process.exit(1);
 }, 30000);
-const testTimeout = smoke ? setTimeout(() => {
-  log('ERROR: smoke test did not serve any patched chunk');
-  child.kill();
-  process.exit(1);
-}, 60000) : null;
 function send(method, params = {}, sessionId) {
   return new Promise((resolve) => {
     const msg = { id: ++nextId, method, params, ...(sessionId ? { sessionId } : {}) };
@@ -114,19 +94,6 @@ async function onEvent({ method, params, sessionId }) {
       const r = await send('Fetch.fulfillRequest', { requestId, responseCode: 200, responseHeaders: headers, body: patched[name] }, sessionId);
       if (!r.error) {
         log('served patched', name);
-        served.add(name);
-        if (smoke && !checking) {
-          // rspack keeps module exports inside its own loader, so the smoke test checks that patched chunks are
-          // served and the page stays up, not the restored functions themselves.
-          checking = true;
-          setTimeout(() => {
-            completed = true;
-            clearTimeout(testTimeout);
-            log('PASS: patched chunks served', JSON.stringify([...served]));
-            send('Browser.close');
-            setTimeout(() => { child.kill(); process.exit(0); }, 10000).unref();
-          }, 3000);
-        }
         return;
       }
       log('fulfill failed', name, JSON.stringify(r.error));

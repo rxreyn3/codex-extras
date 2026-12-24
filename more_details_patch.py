@@ -93,13 +93,6 @@ def walk(node, prefix=""):
             yield p, child
 
 
-def entry(header, path):
-    node = header
-    for part in path.split("/"):
-        node = node["files"][part]
-    return node
-
-
 def read_file(asar, base, node):
     with open(asar, "rb") as f:
         f.seek(base + int(node["offset"]))
@@ -650,7 +643,7 @@ function __qcMDRun(e,{selectedText:s,target:l,sourceConversationId:c,intl:I}){if
         export(b, core, name, name)
 
     # Register the shortcut while the host is mounted.
-    dock = os.name != "nt" and supports_dock(b)
+    dock = supports_dock(b)
     for host, _ in hosts:
         prelude(b, host, core.id)
         text = b.text(host)
@@ -765,11 +758,6 @@ def node_check(name, text):
 
 
 def app_version(app):
-    if os.name == "nt":
-        asar = os.path.join(app, "resources", "app.asar")
-        header, _, base = read_asar(asar)
-        info = json.loads(read_file(asar, base, entry(header, "package.json")))
-        return info.get("version"), "Windows"
     with open(os.path.join(app, "Contents/Info.plist"), "rb") as f:
         info = plistlib.load(f)
     return info.get("CFBundleShortVersionString"), info.get("CFBundleVersion")
@@ -777,7 +765,7 @@ def app_version(app):
 
 def webview_asar(app):
     """The asar holding the webview, found as the app finds it: since 26.1123 a webview.asar beside app.asar."""
-    resources = os.path.join(app, "resources" if os.name == "nt" else "Contents/Resources")
+    resources = os.path.join(app, "Contents/Resources")
     asar = os.path.join(resources, "webview.asar")
     return asar if os.path.isfile(asar) else os.path.join(resources, "app.asar")
 
@@ -787,11 +775,6 @@ def patched_bundles(app):
         b = Bundle(webview_asar(app), work)
         core, table = patch_core(b)
         patch_overlays(b, core)
-        if os.name == "nt":
-            # Keep Alt+Space available for the Windows system menu.
-            b.set_text(core, b.text(core).replace(
-                "t.code!==`Space`||t.ctrlKey)return;let m=t.metaKey&&t.shiftKey&&!t.altKey,o=t.altKey&&!t.metaKey&&!t.shiftKey",
-                "t.code!==`Space`||t.metaKey)return;let m=t.ctrlKey&&t.shiftKey&&!t.altKey,o=!1", 1))
         print("  resolved:", ", ".join(f"{k}={v if len(v) < 40 else v[:37] + '...'}" for k, v in sorted(table.items())))
         print("  patched modules:", ", ".join(f"{c}:{m}" for c, m in sorted(b.patched)))
         out = b.output()
