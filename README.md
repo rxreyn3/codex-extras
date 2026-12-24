@@ -28,6 +28,10 @@ On supported macOS builds, Quick Chat opens in a **right-hand tab** alongside yo
 
 Toggle Quick Chat with <kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> while the app is focused.
 
+To find a Quick Chat later, look for the **mint lightning bolt** in Recents. The marker stays with the chat if you rename it. Codex Extras remembers up to 200 conversation IDs on this Mac for chats started through **More details**. Older chats aren’t marked retroactively.
+
+![Example of a Quick Chat in Recents with a mint bolt and a teal fade beside Sunset colors explained](docs/quick-chat-recents.png)
+
 **GPT Work (experimental)** · If the native **More details** action is absent, Codex Extras can offer it on assistant replies in a main Work chat. This shortcut sends only the highlighted passage to Quick Chat. It requires Quick Chat to be available and the conversation to allow sharing. A live Quick Chat reply was confirmed in GPT Work on macOS.
 
 ## Make it yours on macOS

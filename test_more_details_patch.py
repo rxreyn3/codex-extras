@@ -150,7 +150,7 @@ const assert=require("node:assert/strict");
 const routes={o:"local:a",H:null};
 const n=()=>({}),__qcReq=id=>id==="RSFt"?routes:n(),l={g:n,y:x=>x},N={},T={d:n},O=false,v={},React={};
 let key;
-const $={hasSession:true},pane={},z={k:true,__qcUsePane:(...args)=>{key=args[5];return pane}};
+const $={hasSession:true},pane={},z={k:true,__qcUseMarkers:()=>{},__qcUsePane:(...args)=>{key=args[5];return pane}};
 const docked=host({});
 assert.equal(key,"local:a");
 routes.o=null;

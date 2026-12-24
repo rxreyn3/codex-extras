@@ -258,3 +258,60 @@ test('renders against the shipped sidebar structure and restores native controls
     assert.match(run(['--dump-dom'], url), /<body>PASS<\/body>/);
     if (process.env.SIDEBAR_PREVIEW) run(['--screenshot=' + process.env.SIDEBAR_PREVIEW], url + '?preview');
   });
+
+test('Quick Chat accent follows saved chat IDs and yields to selection',
+  { skip: !process.env.CHROME_BIN }, t => {
+    const dir = fixture(t);
+    const html = path.join(dir, 'quick.html');
+    const dock = execFileSync('/usr/bin/python3', ['-B', '-c',
+      'from more_details_patch import DOCK_JS; print(DOCK_JS)'], { encoding: 'utf8' });
+    fs.writeFileSync(html, `<!doctype html><meta charset="utf-8">
+      <style>
+        a {display:flex; width:210px; font:14px/20px system-ui}
+        [data-thread-title] {flex:1; min-width:0}
+        [dir=auto] {display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+      </style>
+      <div id="app-shell-sidebar">
+        <div data-sidebar-archive-chatgpt-id="saved"><a><span data-thread-title><span dir="auto">Sunset</span></span></a></div>
+        <div data-sidebar-archive-chatgpt-id="regular"><span data-thread-title>Sunset</span></div>
+      </div>
+      <script>
+      ${dock}
+      const SESSION={}, SERVERID={}, React={useEffect:fn=>fn()};
+      // The desktop app uses separate hooks for plain values and keyed lookups.
+      const render=(id,session)=>__qcUseMarkers(React,{
+        y:key=>key===SESSION?session:undefined,
+        _:(key,arg)=>key===SERVERID&&arg==="temp"?id:null
+      });
+      const row=document.querySelector('[data-sidebar-archive-chatgpt-id]');
+      const title=row.querySelector('span');
+      const bolt=()=>getComputedStyle(title,'::before').content!=='none';
+      const tint=()=>getComputedStyle(row).backgroundImage.includes('linear-gradient');
+      const chat={conversationId:"temp",selectedTextSourceConversationId:"source"};
+      render(null,chat);
+      const checks=[!bolt(),!tint()];
+      render("saved",chat);
+      checks.push(bolt(),tint());
+      const label=title.firstElementChild;
+      const aligned=()=>title.offsetHeight===20 && label.getBoundingClientRect().left-title.getBoundingClientRect().left>=16;
+      checks.push(aligned());
+      label.textContent="Renamed with a much longer title that needs truncation";
+      checks.push(aligned(),label.scrollWidth>label.clientWidth);
+      row.firstChild.setAttribute('aria-current','page');
+      checks.push(bolt(),!tint());
+      row.firstChild.removeAttribute('aria-current');
+      row.setAttribute('data-sidebar-archive-chatgpt-id','regular');
+      checks.push(!bolt(),!tint());
+      render("regular",{conversationId:"temp"});
+      checks.push(!bolt());
+      document.querySelector('#codex-extras-quick-markers').remove();
+      render(null,null);
+      row.setAttribute('data-sidebar-archive-chatgpt-id','saved');
+      checks.push(bolt(),tint());
+      document.body.textContent=checks.every(Boolean)?'PASS':JSON.stringify(checks);
+      </script>`);
+    const result = execFileSync(process.env.CHROME_BIN, [
+      '--headless', '--disable-gpu', '--user-data-dir=' + dir, '--dump-dom', pathToFileURL(html).href,
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    assert.ok(result.includes('<body>PASS</body>'), result.slice(-150));
+  });

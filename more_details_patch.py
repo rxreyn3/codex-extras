@@ -429,6 +429,48 @@ DOCK_RE = (
 
 DOCK_JS = r"""
 var __qcDocks=new Map;
+// Wait for the saved conversation ID. The initial local ID never appears in Recents.
+function __qcUseMarkers(React,atoms){
+  const session=atoms.y(SESSION);
+  // The saved ID belongs to a family keyed by local conversation ID. The plain hook ignores that key.
+  const saved=atoms._(SERVERID,session?.selectedTextSourceConversationId?session.conversationId:null);
+  React.useEffect(()=>{
+    const key="codex-extras-quick-markers";
+    const valid=id=>typeof id==="string"&&/^[a-zA-Z0-9_-]{1,128}$/.test(id);
+    function paint(id){
+      let ids=[];
+      try{
+        const list=JSON.parse(localStorage.getItem(key));
+        if(Array.isArray(list))ids=list.filter(valid).slice(-200);
+      }catch{}
+      if(valid(id)&&!ids.includes(id)){
+        ids=[...ids.slice(-199),id];
+        try{localStorage.setItem(key,JSON.stringify(ids))}catch{}
+      }
+      const style=document.getElementById(key)||document.createElement("style");
+      if(!ids.length){style.remove();return}
+      const row="#app-shell-sidebar :is("+ids.map(i=>'[data-sidebar-archive-chatgpt-id="'+i+'"]').join(",")+")";
+      style.id=key;
+      style.textContent=`
+        ${row}:not(:hover,:focus-within,[aria-current="page"],[aria-selected="true"],[data-active="true"],:has([aria-current="page"],[aria-selected="true"])) {
+          background-image:linear-gradient(90deg,rgba(119,223,205,.20),transparent min(72%,13rem));
+        }
+        ${row} [data-thread-title] {
+          position:relative;padding-inline-start:1.3em;
+        }
+        ${row} [data-thread-title]::before {
+          content:"";position:absolute;inset-inline-start:0;top:50%;transform:translateY(-50%);
+          width:.92em;height:1em;background:#77dfcd;pointer-events:none;
+          clip-path:polygon(60% 0,10% 57%,44% 57%,31% 100%,91% 40%,56% 40%,72% 0);
+        }`;
+      if(!style.isConnected)document.head.append(style);
+    }
+    const sync=event=>{if(event.key===key||event.key===null)paint()};
+    paint(saved);
+    window.addEventListener("storage",sync);
+    return ()=>window.removeEventListener("storage",sync);
+  },[saved]);
+}
 // Selection actions run in a thread scope. Match the shared session by identity.
 function __qcReveal(thread){
   try{
@@ -569,6 +611,7 @@ def dock_host(text, react, core_id):
         f'{m["visible"]},__qcThread??(__qcWork==null?null:"work:"+__qcWork),'
         f'!{m["blocked"]}&&{state}.hasSession&&!{state}.isPreview&&'
         f'(!{state}.isPage||__qcContext?.kind==="codex")&&void 0==={m["input"]});'
+        f'{core}.__qcUseMarkers({react},{atoms});'
         f'if(__qcPane){m["body"]}=__qcPane;'
     )
     return text[:m.end()] + hook + before + marker + props
@@ -660,7 +703,7 @@ function __qcMDRun(e,{selectedText:s,target:l,sourceConversationId:c,intl:I,work
     text = b.text(core)
     at = text.index("{") + 1
     b.set_text(core, text[:at] + js + text[at:])
-    for name in ("__qcMDRun", "__qcCan", "__qcBindKeys", "__qcUsePane"):
+    for name in ("__qcMDRun", "__qcCan", "__qcBindKeys", "__qcUsePane", "__qcUseMarkers"):
         export(b, core, name, name)
 
     # Register the shortcut while the host is mounted.
