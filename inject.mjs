@@ -6,6 +6,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { focusOnStartup } from './startup.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, v, i, a) => (v.startsWith('--') ? [...acc, [v.slice(2), a[i + 1]]] : acc), []));
 const app = args.app ?? '/Applications/ChatGPT.app';
@@ -38,6 +39,11 @@ toBrowser.on('error', () => {});
 
 let nextId = 0, buffer = '';
 const pending = new Map();
+const focusMainWindow = focusOnStartup(send, () => {
+  const activation = spawn('/usr/bin/open', ['-a', app], { stdio: 'ignore' });
+  activation.on('error', error => log('Cannot activate ChatGPT', error.message));
+  activation.on('exit', code => { if (code !== 0) log('ChatGPT activation failed', code); });
+});
 const startupTimeout = setTimeout(() => {
   log('ERROR: DevTools did not become ready within 30 seconds');
   process.exit(1);
@@ -76,13 +82,13 @@ async function onEvent({ method, params, sessionId }) {
         if (result.error) log('ERROR: interception failed', JSON.stringify(result.error));
       }
       // Page.enable may wait for the renderer. Let it resume before waiting for a response.
-      if (wallpaper || artwork) send('Page.enable', {}, target).then(({ error }) => {
+      send('Page.enable', {}, target).then(({ error }) => {
         if (error) log('Page events unavailable', error.code);
       });
     }
     if (waitingForDebugger) await send('Runtime.runIfWaitingForDebugger', {}, target);
   } else if (method === 'Page.domContentEventFired') {
-    await Promise.all([wallpaper?.ready(sessionId), artwork?.ready(sessionId)]);
+    await Promise.all([focusMainWindow(sessionId), wallpaper?.ready(sessionId), artwork?.ready(sessionId)]);
   } else if (method === 'Target.detachedFromTarget') {
     wallpaper?.detach(params.sessionId);
     artwork?.detach(params.sessionId);

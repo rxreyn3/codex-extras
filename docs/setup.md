@@ -12,7 +12,21 @@ cd codex-extras
 ./install.sh
 ```
 
-Open **Codex Extras** from Spotlight or `~/Applications`. If ChatGPT is running, the launcher may offer to quit and reopen it. To update, run `git pull --ff-only` and `./install.sh` from the checkout, then use the launcher at your next start.
+## Launch Codex Extras
+
+Quit ChatGPT with **⌘Q** if it’s open. Press **⌘Space**, type **Codex Extras** and choose <img src="codex-extras.png" width="24" alt="blue launcher icon"> **Codex Extras**. Press **Return**. If you see a **Quit and Reopen** prompt, choose it to restart ChatGPT with the extras.
+
+The launcher runs in the background. ChatGPT opens in front and has the only Dock icon. Each time you quit ChatGPT, start it again through **Codex Extras** to enable the extras.
+
+If Spotlight hasn’t indexed the launcher yet, press **⇧⌘G** in Finder, enter `~/Applications` and double-click **Codex Extras**. You can also launch it from Terminal.
+
+```bash
+open "$HOME/Applications/Codex Extras.app"
+```
+
+## Update
+
+Run `git pull --ff-only` and `./install.sh` from the checkout, then quit ChatGPT and open **Codex Extras** again.
 
 [Customize your icons and wallpaper](appearance.md)
 
@@ -21,7 +35,7 @@ Open **Codex Extras** from Spotlight or `~/Applications`. If ChatGPT is running,
 - The patch targets ChatGPT 26.1212, 26.1215 and 26.1218. App updates can change internal code or sidebar markup. The macOS installer checks patch compatibility before installing. An existing macOS launcher can keep appearance settings running if a later patch fails. After an app restart or update, reopen through the launcher.
 - Patch generation passed with ChatGPT 26.1215.61830 and 26.1218.42203 on macOS. Sidebar and split-pane layout checks use Chromium fixtures. The docked Quick Chat reply was observed with ChatGPT 26.1218.51550 on macOS. The follow-up fix for the empty floating frame was tested in Chromium.
 - Check `launcher.log` in `~/Library/Application Support/codex-more-details/`. If Node moves on macOS, rerun `./install.sh` to update its saved path.
-- Run `node --test sidebar-artwork.test.mjs wallpaper.test.mjs` from the checkout. Set `CHROME_BIN` to a Chromium executable to include browser fixtures.
+- Run `node --test *.test.mjs` from the checkout. Set `CHROME_BIN` to a Chromium executable to include browser fixtures.
 
 ## Uninstall
 

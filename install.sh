@@ -63,6 +63,8 @@ osacompile -o "$bundle" -e \
 resources="$bundle/Contents/Resources"
 if [ -f "$resources/Assets.car" ]; then mv "$resources/Assets.car" "$STAGE/"; fi
 plist="$bundle/Contents/Info.plist"
+# Keep the launcher out of the Dock while its child processes are running.
+/usr/libexec/PlistBuddy -c 'Add :LSUIElement bool true' "$plist"
 if /usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$plist" >/dev/null 2>&1; then
   /usr/libexec/PlistBuddy -c 'Delete :CFBundleIconName' "$plist"
 fi
@@ -74,7 +76,7 @@ codesign --verify --strict "$bundle"
 # install(1) unlinks each old file first, so a running launcher keeps its copy intact.
 mkdir -p "$DIR/sidebar-artwork"
 mkdir -p "$HOME/Pictures/Codex Extras/Wallpapers" || echo "Wallpaper folder unavailable. You can create it later." >&2
-install -m 644 "$SRC/more_details_patch.py" "$SRC/inject.mjs" "$SRC/wallpaper.mjs" "$SRC/sidebar-artwork.mjs" "$SRC/spawn_disclaim.c" "$DIR/"
+install -m 644 "$SRC/more_details_patch.py" "$SRC/startup.mjs" "$SRC/inject.mjs" "$SRC/wallpaper.mjs" "$SRC/sidebar-artwork.mjs" "$SRC/spawn_disclaim.c" "$DIR/"
 install -m 755 "$STAGE/spawn_disclaim" "$STAGE/launch.sh" "$DIR/"
 for source in "$SRC/sidebar-artwork/"{icons.example.json,orbit.svg,beacon.png,devicon-*.svg,lucide-*.svg,*-LICENSE.txt}; do
   sample=${source##*/}
@@ -100,5 +102,8 @@ fi
 echo "Created $LAUNCHER"
 
 echo
-echo "Done. Start ChatGPT with \"Codex Extras\" (in ~/Applications, or search for it in Spotlight)."
+echo "Installed. Quit ChatGPT if it’s open (Command-Q)."
+echo "Press Command-Space, type Codex Extras, select Codex Extras and press Return."
+echo "Only ChatGPT appears in the Dock. After quitting, launch Codex Extras again."
+echo 'Or run: open "$HOME/Applications/Codex Extras.app"'
 echo "The first launch of each ChatGPT version takes a few extra seconds to build the patch."

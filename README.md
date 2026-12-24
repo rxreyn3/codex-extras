@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/setup.md#install-on-macos"><strong>Install on macOS</strong></a> &nbsp; · &nbsp;
+  <a href="docs/setup.md#install-on-macos"><strong>Install and launch on macOS</strong></a> &nbsp; · &nbsp;
   <a href="docs/appearance.md">Customize your workspace</a>
 </p>
 
@@ -28,7 +28,7 @@ On supported macOS builds, Quick Chat opens in a **right-hand tab** alongside yo
 
 Toggle Quick Chat with <kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> while the app is focused.
 
-**GPT Work (experimental)** · If the native **More details** action is absent, Codex Extras can offer it on assistant replies in a main Work chat. This shortcut sends only the highlighted passage to Quick Chat. It requires Quick Chat to be available and the conversation to allow sharing. The menu and simulated handoff have been tested. A live answer is still unverified.
+**GPT Work (experimental)** · If the native **More details** action is absent, Codex Extras can offer it on assistant replies in a main Work chat. This shortcut sends only the highlighted passage to Quick Chat. It requires Quick Chat to be available and the conversation to allow sharing. A live Quick Chat reply was confirmed in GPT Work on macOS.
 
 ## Make it yours on macOS
 
@@ -61,7 +61,15 @@ cd codex-extras
 ./install.sh
 ```
 
-Open **Codex Extras** from Spotlight. To switch back, quit ChatGPT and open it from its usual shortcut. The launcher leaves the signed app intact.
+### Launch Codex Extras
+
+1. If ChatGPT is open, quit it with <kbd>⌘</kbd> <kbd>Q</kbd>.
+2. Press <kbd>⌘</kbd> <kbd>Space</kbd> and type **Codex Extras** in full. Searching for just “Codex” may put ChatGPT first.
+3. Select <img src="docs/codex-extras.png" width="24" alt="blue icon with a turquoise >+ symbol"> **Codex Extras** and press <kbd>Return</kbd>.
+
+ChatGPT opens in front. **Only ChatGPT appears in the Dock.** Use its Dock icon to return to the window. After you quit, launch **Codex Extras** again to keep using the extras.
+
+If Spotlight can’t find it, run `open "$HOME/Applications/Codex Extras.app"` in Terminal. To use the standard app, quit ChatGPT and open it directly.
 
 ---
 
