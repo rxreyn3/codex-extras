@@ -440,7 +440,7 @@ function __qcReveal(thread){
 }
 function __qcDock(React,panel,scope,app,hide){
   const id="codex-extras-quick-chat",body=document.createElement("div");
-  body.className="relative flex h-full min-h-0 flex-col px-4 pb-4";
+  body.className=id+" relative flex h-full min-h-0 flex-col px-4 pb-4";
   function Component(){
     const node=React.useRef(null),title=React.useRef(null);
     React.useLayoutEffect(()=>{
@@ -499,7 +499,25 @@ function __qcDock(React,panel,scope,app,hide){
   }
   return {body,mount};
 }
-function __qcUsePane(React,panel,scope,app,enabled){
+function __qcUsePane(React,panel,scope,app,visible,mainChat,eligible=true){
+  const enabled=visible&&eligible;
+  // Remember only the native session hidden by navigation. Manual closes stay closed.
+  const owner=React.useRef(null);
+  React.useLayoutEffect(()=>{
+    const previous=owner.current;
+    const id=app.get(SESSION)?.conversationId;
+    owner.current=null;
+    if(enabled){
+      if(previous?.app===app&&!previous.parked&&previous.mainChat!==mainChat){
+        if(previous.mainChat!=null&&id!=null&&previous.id===id)
+          owner.current={...previous,parked:true};
+        CLOSE(app);
+      }else owner.current={app,mainChat,id};
+    }else if(!visible&&previous?.parked&&previous.app===app&&previous.id===id){
+      if(previous.mainChat!==mainChat)owner.current=previous;
+      else if(eligible)SHOW(app,true);
+    }
+  },[app,visible,eligible,mainChat]);
   const [failed,setFailed]=React.useState(null);
   const dock=React.useMemo(()=>enabled?__qcDock(React,panel,scope,app,CLOSE):null,
     [enabled,panel,scope,app]);
@@ -514,6 +532,7 @@ function __qcUsePane(React,panel,scope,app,enabled){
 def supports_dock(b):
     # Check the native portal and panel methods before enabling the host hook.
     for mid, hint, markers in (
+        ("RSFt", "sidebar-organize-mode-v1", ("H:()=>", "o:()=>", "chatgpt-thread", "params.conversationId")),
         ("n4ib", "dockedTitle:", ('("vVjq")', "paneBody:", ".createPortal)", "renderComposer:", "inPane:")),
         ("yA04", "preserveExistingTabs", ("activateTab:", "openTab:", "closeTab:", "tabs$:", "activeTab$:")),
     ):
@@ -545,8 +564,10 @@ def dock_host(text, react, core_id):
                           rf'{{visibility:{state}.hiddenForPageContent?', props)
     hook = (
         f'let __qcContext={atoms}.y({core}.g),__qcApp={atoms}.g(__qcReq("K9HU").u),'
+        f'__qcRoutes=__qcReq("RSFt"),__qcThread={atoms}.y(__qcRoutes.o),__qcWork={atoms}.y(__qcRoutes.H),'
         f'__qcPane={core}.__qcUsePane({react},__qcReq("yA04").I,{m["scope"]},__qcApp,'
-        f'{m["visible"]}&&!{m["blocked"]}&&{state}.hasSession&&!{state}.isPreview&&'
+        f'{m["visible"]},__qcThread??(__qcWork==null?null:"work:"+__qcWork),'
+        f'!{m["blocked"]}&&{state}.hasSession&&!{state}.isPreview&&'
         f'(!{state}.isPage||__qcContext?.kind==="codex")&&void 0==={m["input"]});'
         f'if(__qcPane){m["body"]}=__qcPane;'
     )

@@ -112,7 +112,16 @@ test('one stationary wallpaper spans the split without clearing controls or othe
             layer().backgroundPositionX === 'calc(100% + ' + (innerHeight * 2 - innerWidth) / 2 + 'px)',
             solid(document.querySelector('nav')));
         }
+        const quick = document.createElement('div');
+        quick.className = 'codex-extras-quick-chat';
+        quick.innerHTML = '<div class="solid" id="composer"><textarea class="solid"></textarea></div>';
+        side.classList.add('solid');
+        panel.replaceChildren(quick);
+        const transparent = el => getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)';
+        checks.push(transparent(side), transparent(panel), solid(quick.firstChild),
+          solid(quick.querySelector('textarea')), layer().opacity === '0.18');
         panel.replaceChildren();
+        checks.push(solid(side));
         checks.push(solid(panel));
         document.body.textContent = checks.every(Boolean) ? 'PASS' : JSON.stringify([checks,left.backgroundPositionX,layer().backgroundPositionX,layer().backgroundSize,innerWidth,innerHeight]);
       })();

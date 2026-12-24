@@ -26,6 +26,51 @@ class SubmitHelperTest(unittest.TestCase):
 
 
 class QuickChatTabTest(unittest.TestCase):
+    def test_main_chat_switch(self):
+        import subprocess
+        from more_details_patch import DOCK_JS
+
+        subprocess.run(["node", "-"], check=True, text=True, input=DOCK_JS + r"""
+const assert = require("node:assert/strict");
+const SESSION = {}, session = {conversationId:"quick", draft:"keep me"};
+const app = {get: () => session};
+const document = {createElement: () => ({})};
+let hidden = 0, shown = 0;
+const SHOW = target => {assert.equal(target, app); shown++};
+const CLOSE = target => {assert.equal(target, app); hidden++};
+const owner = {current:null};
+const React = {
+  useRef: () => owner, useState: () => [null], useMemo: () => null,
+  useLayoutEffect: run => run()
+};
+const render = (key, enabled=true) => __qcUsePane(React, {}, {}, app, enabled, key);
+render("local:a");
+render("local:a");
+assert.equal(hidden, 0);
+render("local:b");
+assert.equal(hidden, 1);
+render("local:b", false);
+render("work:a", false);
+assert.equal(shown, 0);
+render("local:a", false);
+assert.equal(shown, 1);
+render("local:a");
+render("local:a", false); // explicit close
+render("local:b", false);
+render("local:a", false);
+assert.equal(shown, 1);
+render("work:a");
+render("work:b");
+assert.equal(hidden, 2);
+assert.equal(session.draft, "keep me");
+render("work:b", false);
+session.conversationId = "replacement";
+render("work:a", false);
+assert.equal(shown, 1);
+render("local:a");
+assert.equal(hidden, 2);
+""")
+
     def test_tab_lifecycle(self):
         import subprocess
         from more_details_patch import DOCK_JS
@@ -51,7 +96,11 @@ const panel = {
     target.onClose();
   }
 };
-const mount = () => __qcDock({}, panel, scope, app, () => closed++).mount(() => failed++);
+const mount = () => {
+  const dock = __qcDock({}, panel, scope, app, () => closed++);
+  assert.ok(dock.body.className.split(" ").includes("codex-extras-quick-chat"));
+  return dock.mount(() => failed++);
+};
 let cleanup = mount();
 const chat = active;
 assert.equal(chat.title, "Quick Chat");
@@ -98,9 +147,16 @@ class FloatingHostTest(unittest.TestCase):
         patched = dock_host(self.host, 'React', 'etAd')
         subprocess.run(["node", "-"], check=True, text=True, input=patched + r"""
 const assert=require("node:assert/strict");
-const n=()=>({}),__qcReq=n,l={g:n,y:x=>x},N={},T={d:n},O=false,v={},React={};
-const $={hasSession:true},pane={},z={k:true,__qcUsePane:()=>pane};
+const routes={o:"local:a",H:null};
+const n=()=>({}),__qcReq=id=>id==="RSFt"?routes:n(),l={g:n,y:x=>x},N={},T={d:n},O=false,v={},React={};
+let key;
+const $={hasSession:true},pane={},z={k:true,__qcUsePane:(...args)=>{key=args[5];return pane}};
 const docked=host({});
+assert.equal(key,"local:a");
+routes.o=null;
+routes.H="a";
+host({});
+assert.equal(key,"work:a");
 assert.equal(docked.paneBody,pane);
 assert.equal(docked.style.display,"none");
 assert.equal(docked.inert,true);

@@ -64,8 +64,8 @@ async function paint(url) {
         background-position: left ${crop} center;
         opacity: 0.1;
       }
-      ${workspace} aside[data-app-shell-focus-area="right-panel"]:has([data-thread-find-target="conversation"]),
-      ${workspace} aside[data-app-shell-focus-area="right-panel"] div:has([data-thread-find-target="conversation"]) {
+      ${workspace} aside[data-app-shell-focus-area="right-panel"]:has([data-thread-find-target="conversation"], .codex-extras-quick-chat),
+      ${workspace} aside[data-app-shell-focus-area="right-panel"] div:has([data-thread-find-target="conversation"], .codex-extras-quick-chat) {
         background-color: transparent !important;
       }
     }`;
