@@ -16,13 +16,19 @@
 
 ## Ask about a passage
 
-Select text in a Codex reply and choose **More details**. Quick Chat opens with the selection and its source message attached, so you can dig into a line of code without losing your place.
+Select text in a Codex reply and choose **More details**.
+
+![An arrow points to More details above the highlighted passage about sunlight](docs/more-details.png)
+
+Quick Chat uses the selection and its source message to explain the passage while you keep your place in the main chat.
 
 ![The sunset conversation stays on the left while Quick Chat explains it on the right](docs/quick-chat.png)
 
 On supported macOS builds, Quick Chat opens in a **right-hand tab** alongside your other side chats. Choose **More details** again to bring it back. Close the tab with **×**. If the app cannot open the tab, Quick Chat falls back to the floating window.
 
 Toggle Quick Chat with <kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> while the app is focused.
+
+**GPT Work (experimental)** · If the native **More details** action is absent, Codex Extras can offer it on assistant replies in a main Work chat. This shortcut sends only the highlighted passage to Quick Chat. It requires Quick Chat to be available and the conversation to allow sharing. The menu and simulated handoff have been tested. A live answer is still unverified.
 
 ## Make it yours on macOS
 

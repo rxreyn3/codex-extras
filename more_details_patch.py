@@ -624,12 +624,12 @@ function __qcN(){return __qcT??=TABLE}
 function __qcCan(e){try{return e.get(BO,__qcCapKey).isCapable&&!e.get(DISABLED)}catch{return!1}}
 function __qcTrunc(e,t){let L=4e4,R=`\n\n… Codex conversation truncated …\n\n`,Z=`\n\n… selected text shown above …\n\n`;if(e.length<=L)return e;let n=e.indexOf(t);if(n===-1){let r=L-R.length,i=Math.floor(r/2),a=r-i;return`${e.slice(0,i)}${R}${e.slice(-a)}`}let r=n+t.length;return`${e.slice(Math.max(0,n-19983),n)}${Z}${e.slice(r,r+19984)}`}
 function __qcBusy(e,t){return e(SUBMITTING,t)||e(SERVERID,t)==null&&e(STREAMING,t)}
-async function __qcPrep(e,t,n){let r=t.selectedText.trim();if(r.length===0)return null;let i=__qcTrunc(t.selectedMessageText.trim()||r,r),o=[...await CODEXCONTEXT(e,{threadId:t.sourceConversationId,hostId:e.get(THREADHOST,t.sourceConversationId)}),`The user is referring to this in particular:\n${r}\n\n---\n\nThe selection appears in the following source message. Prioritize this source message over the broader conversation context:\n\n${i}`],a=MODELSETTINGS(e.get,n);if(null==a)return null;return{model:a.slug,thinkingEffort:a.thinkingEffort,userCompletionMessages:BUILDMESSAGES({extraDeveloperInstructions:o,messageMetadata:{is_visually_hidden_from_conversation:!0,targeted_reply:r,targeted_reply_label:t.targetedReplyLabel},prompt:t.prompt})}}
-async function __qcStart(e,t){if(!e.get(BO,{name:`chatgpt.quick-chat`}).isCapable)return;let n=e.get(SESSION),i=n?.selectedTextSourceConversationId===t.sourceConversationId?n.conversationId:__qcPend.find(e=>e.sourceConversationId===t.sourceConversationId)?.conversationId??NEWID(),a={conversationId:i,sourceConversationId:t.sourceConversationId};__qcPend=[...__qcPend,a];let o;try{o=await __qcPrep(e,t,i)}finally{__qcPend=__qcPend.filter(e=>e!==a)}if(o==null)return;for(;__qcBusy(e.get,i);)await e.when(({get:e})=>!__qcBusy(e,i));if(!e.get(BO,{name:`chatgpt.quick-chat`}).isCapable)return;let s=e.get(SESSION),p={...PENDINGEMPTY,prompt:t.prompt};e.set(SUBMITTING,i,!0),e.set(PENDING,i,p),s?.conversationId===i?e.set(SESSION,{...s,selectedTextSourceConversationId:t.sourceConversationId}):(OPENSESSION(e,{conversationId:i}),e.set(SESSION,{...e.get(SESSION),selectedTextSourceConversationId:t.sourceConversationId})),SHOW(e,!0),__qcReveal(e),MARKSTARTED(e,i);try{await SEND(e,{conversationId:i,model:o.model,prompt:t.prompt,thinkingEffort:o.thinkingEffort,userCompletionMessages:o.userCompletionMessages})}finally{e.get(PENDING,i)===p&&e.set(PENDING,i,PENDINGEMPTY),e.set(SUBMITTING,i,!1)}}
+async function __qcPrep(e,t,n){let r=t.selectedText.trim();if(r.length===0)return null;let i=__qcTrunc(t.selectedMessageText.trim()||r,r),o=t.workValid?[`The user selected this passage:\n${r}`]:[...await CODEXCONTEXT(e,{threadId:t.sourceConversationId,hostId:e.get(THREADHOST,t.sourceConversationId)}),`The user is referring to this in particular:\n${r}\n\n---\n\nThe selection appears in the following source message. Prioritize this source message over the broader conversation context:\n\n${i}`],a=MODELSETTINGS(e.get,n);if(null==a)return null;return{model:a.slug,thinkingEffort:a.thinkingEffort,userCompletionMessages:BUILDMESSAGES({extraDeveloperInstructions:o,messageMetadata:{is_visually_hidden_from_conversation:!0,targeted_reply:r,targeted_reply_label:t.targetedReplyLabel},prompt:t.prompt})}}
+async function __qcStart(e,t){if(!e.get(BO,{name:`chatgpt.quick-chat`}).isCapable)return;let n=e.get(SESSION),i=n?.selectedTextSourceConversationId===t.sourceConversationId?n.conversationId:__qcPend.find(e=>e.sourceConversationId===t.sourceConversationId)?.conversationId??NEWID(),a={conversationId:i,sourceConversationId:t.sourceConversationId};__qcPend=[...__qcPend,a];let o;try{o=await __qcPrep(e,t,i)}finally{__qcPend=__qcPend.filter(e=>e!==a)}if(o==null)return;for(;__qcBusy(e.get,i);)await e.when(({get:e})=>!__qcBusy(e,i));if(t.workValid&&!t.workValid())throw Error("Quick Chat unavailable");if(!e.get(BO,{name:`chatgpt.quick-chat`}).isCapable)return;let s=e.get(SESSION),p={...PENDINGEMPTY,prompt:t.prompt};e.set(SUBMITTING,i,!0),e.set(PENDING,i,p),s?.conversationId===i?e.set(SESSION,{...s,selectedTextSourceConversationId:t.sourceConversationId}):(OPENSESSION(e,{conversationId:i}),e.set(SESSION,{...e.get(SESSION),selectedTextSourceConversationId:t.sourceConversationId})),SHOW(e,!0),__qcReveal(e),MARKSTARTED(e,i);try{await SEND(e,{conversationId:i,model:o.model,prompt:t.prompt,thinkingEffort:o.thinkingEffort,userCompletionMessages:o.userCompletionMessages})}finally{e.get(PENDING,i)===p&&e.set(PENDING,i,PENDINGEMPTY),e.set(SUBMITTING,i,!1)}}
 var __qcKeyScopes=[];
 function __qcBindKeys(e,n,s){if(n!=null||!s)return;__qcKeyScopes.push(e);window.__qcKeysBound||(window.__qcKeysBound=!0,window.addEventListener(`keydown`,__qcOnKey,!0));return()=>{let t=__qcKeyScopes.lastIndexOf(e);t>=0&&__qcKeyScopes.splice(t,1)}}
 function __qcOnKey(t){if(t.repeat||t.code!==`Space`||t.ctrlKey)return;let m=t.metaKey&&t.shiftKey&&!t.altKey,o=t.altKey&&!t.metaKey&&!t.shiftKey;if(!m&&!o)return;let e=__qcKeyScopes[__qcKeyScopes.length-1];if(e==null)return;t.preventDefault(),t.stopPropagation();try{e.get(VISIBLE)&&e.get(SESSION)!=null?CLOSE(e):TOGGLE(e,{})}catch(n){console.error(`[more-details] Quick Chat shortcut failed`,n)}}
-function __qcMDRun(e,{selectedText:s,target:l,sourceConversationId:c,intl:I}){if(c==null)return;let m=I.formatMessage({id:`selectedTextOverlay.quickChatPrompt`,defaultMessage:`Tell me more about this`,description:`Prompt sent in Quick Chat when asking about selected text`}),b=I.formatMessage({id:`chatGptConversation.targetedReply.selectedText`,defaultMessage:`Selected text`,description:`Label shown above a Quick Chat message that replies to text selected in a Codex conversation`}),x=null;try{x=l==null?null:PLAINTEXT(l)}catch{}__qcStart(e,{isBackgroundSubagentsEnabled:!0,prompt:m,selectedMessageText:x?.plainText??l?.innerText??``,selectedText:s,sourceConversationId:c,targetedReplyLabel:b}).catch(n=>{console.error(`[Composer] selected text Quick Chat failed`,n);try{e.get(TOAST).danger(I.formatMessage({id:`selectedTextOverlay.quickChatError`,defaultMessage:`Failed to start chat`,description:`Toast shown when asking about selected text in chat fails`}),{errorAnalytics:{toastId:`selectedTextOverlay.quickChatError`}})}catch{}})}
+function __qcMDRun(e,{selectedText:s,target:l,sourceConversationId:c,intl:I,workValid}){if(c==null)return;let m=I.formatMessage({id:`selectedTextOverlay.quickChatPrompt`,defaultMessage:`Tell me more about this`,description:`Prompt sent in Quick Chat when asking about selected text`}),b=I.formatMessage({id:`chatGptConversation.targetedReply.selectedText`,defaultMessage:`Selected text`,description:`Label shown above a Quick Chat message that replies to text selected in a Codex conversation`}),x=null;try{x=l==null?null:PLAINTEXT(l)}catch{}__qcStart(e,{workValid,isBackgroundSubagentsEnabled:!0,prompt:m,selectedMessageText:x?.plainText??l?.innerText??``,selectedText:s,sourceConversationId:c,targetedReplyLabel:b}).catch(n=>{console.error(`[Composer] selected text Quick Chat failed`,n);try{e.get(TOAST).danger(I.formatMessage({id:`selectedTextOverlay.quickChatError`,defaultMessage:`Failed to start chat`,description:`Toast shown when asking about selected text in chat fails`}),{errorAnalytics:{toastId:`selectedTextOverlay.quickChatError`}})}catch{}})}
 """
     js += DOCK_JS
     # Everything the port calls goes through one table built at module scope, so the port's own locals can't
@@ -671,6 +671,50 @@ def splice(text, base, edits):
 MENU_INTL_RE = (rf"conversationTerminology:{I},(?:{I}:{I},)*onMoreDetails:{I},"
                 rf"(?:{I}:{I},)*resume:({I}),selectedText:{I},selectionRange:{I}\}}={I},"
                 rf"{I}=({M})\(\);{I}\[0\]!==\1\?")
+
+
+def work_toolbar(text):
+    """Offer Quick Chat only where the native sidebar action is absent."""
+    gate = 'q=W&&P&&null!=H&&null!=Q&&Y?.author.role==="assistant"'
+    work = '"tpp"===O&&"chatgpt-thread"===B.value.routeKind&&null==B.value.workSideChat'
+    render = ':j=_[12],_[13]!==G'
+    markers = ('ChatGptSelectionToolbar', 'moreDetailsEnabled:P,', 'W=h.Z("4290238484")',
+               'openChatGptEntitySidePanel', 'shouldBlockExternalEgress:B.get(b.D,E)',
+               'onMoreDetails:j', gate, work, render, ';return _[4]!==z')
+    if any(text.count(marker) != 1 for marker in markers):
+        return text
+    # Keep the native memoized handler intact. Check again after any queued turn.
+    handler = r"""
+    function __workAction(){
+      try{
+        if(W||!P||null==H||!Q||Y?.author.role!=="assistant"||!(WORK_ROUTE))return;
+        const core=__qcCore(),auth=__qcReq("tIwb"),
+          account=B.get(auth.chatGptAuthenticatedAccountId$),user=B.get(auth.chatGptAuthenticatedUserId$);
+        const valid=()=>!!account&&!!user&&B.value.routeKind==="chatgpt-thread"&&null==B.value.workSideChat&&
+          B.get(auth.chatGptAuthenticatedAccountId$)===account&&B.get(auth.chatGptAuthenticatedUserId$)===user&&
+          B.get(v.u,E)==="tpp"&&B.get(v.C,E)===H&&B.get(b.D,E)===false&&core?.__qcCan(B);
+        if(valid())return selectedText=>{
+          if(selectedText===D.selectedText&&selectedText.trim()&&valid())
+            core.__qcMDRun(B,{selectedText,intl:K,workValid:valid,sourceConversationId:"work:"+JSON.stringify([account,user,H])});
+        };
+      }catch{return}
+    }
+    """.replace('WORK_ROUTE', work)
+    return text.replace(';return _[4]!==z', ';' + handler + 'return _[4]!==z').replace(
+        render, ':j=_[12],j=j??__workAction(),_[13]!==G')
+
+
+def patch_work_toolbar(b, core):
+    hint = 'chatgpt.selection.moreDetailsTitle'
+    b.scan([hint])
+    for chunk in b.hits[hint]:
+        for mod in b.modules(chunk):
+            text = b.text(mod)
+            if hint in text:
+                updated = work_toolbar(text)
+                if updated != text:
+                    prelude(b, mod, core.id)
+                    b.set_text(mod, work_toolbar(b.text(mod)))
 
 
 def patch_overlays(b, core):
@@ -775,6 +819,7 @@ def patched_bundles(app):
         b = Bundle(webview_asar(app), work)
         core, table = patch_core(b)
         patch_overlays(b, core)
+        patch_work_toolbar(b, core)
         print("  resolved:", ", ".join(f"{k}={v if len(v) < 40 else v[:37] + '...'}" for k, v in sorted(table.items())))
         print("  patched modules:", ", ".join(f"{c}:{m}" for c, m in sorted(b.patched)))
         out = b.output()

@@ -118,3 +118,48 @@ assert.equal(host({}).inert,true);
 
         changed = self.host.replace("data-quick-chat-host", "different-host")
         self.assertEqual(dock_host(changed, 'React', 'etAd'), changed)
+
+
+class WorkToolbarTest(unittest.TestCase):
+    def test_selection_and_scope(self):
+        import subprocess
+        from more_details_patch import work_toolbar
+
+        fixture = """
+        /* ChatGptSelectionToolbar moreDetailsEnabled:P, W=h.Z("4290238484")
+        "tpp"===O&&"chatgpt-thread"===B.value.routeKind&&null==B.value.workSideChat
+        openChatGptEntitySidePanel shouldBlockExternalEgress:B.get(b.D,E) */
+        function menu(W=false,P=true,Q={},Y={author:{role:"assistant"}}){
+          let O=state.type,H=state.id,E="thread",K={},D={selectedText:"red sunsets"},
+            q=W&&P&&null!=H&&null!=Q&&Y?.author.role==="assistant",
+            _=[],z,G,j;return _[4]!==z||q?j=native:j=_[12],_[13]!==G,{onMoreDetails:j}
+        }
+        """
+        changed = fixture.replace('_[12]', '_[99]')
+        self.assertEqual(work_toolbar(changed), changed)
+        subprocess.run(["node", "-"], check=True, text=True, input=work_toolbar(fixture) + r"""
+const assert=require("node:assert/strict"), v={u:"type",C:"id"},b={D:"blocked"};
+const state={account:"a",user:"u",type:"tpp",id:"id",blocked:false,capable:true};
+const B={value:{routeKind:"chatgpt-thread"},get:key=>state[key]};
+const native=()=>{}, calls=[];
+const __qcReq=()=>({chatGptAuthenticatedAccountId$:"account",chatGptAuthenticatedUserId$:"user"});
+const __qcCore=()=>({__qcCan:()=>state.capable,__qcMDRun:(scope,p)=>calls.push(p)});
+assert.equal(menu(true).onMoreDetails,native);
+for(const m of [menu(false,false),menu(false,true,null),menu(false,true,{}, {author:{role:"user"}})])
+  assert.equal(m.onMoreDetails,undefined);
+const run=menu().onMoreDetails;
+run("red sunsets");
+assert.equal(calls[0].selectedText,"red sunsets");
+assert.equal(calls[0].target,undefined);
+run("unrelated");
+for(const [obj,key,value] of [[state,"account","other"],[state,"user","other"],
+  [state,"id","other"],[state,"blocked",true],[state,"blocked",undefined],
+  [state,"capable",false],[state,"type","personal"],[B.value,"workSideChat",{}],
+  [B.value,"routeKind","other"]]){
+  const old=obj[key];obj[key]=value;
+  assert.equal(calls[0].workValid(),false);
+  run("red sunsets");
+  obj[key]=old;
+}
+assert.equal(calls.length,1);
+""")
