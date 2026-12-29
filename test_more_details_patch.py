@@ -1,7 +1,26 @@
+import os
 import re
 import unittest
 
 from more_details_patch import SUBMIT_RE
+
+
+@unittest.skipUnless(os.environ.get("CODEX_EXTRAS_TEST_APP"),
+                     "set CODEX_EXTRAS_TEST_APP to check an installed desktop build")
+class InstalledAppTest(unittest.TestCase):
+    def test_full_feature_patch(self):
+        from more_details_patch import patched_bundles
+
+        # A successful dry run alone can miss optional features that fall back
+        # silently when the app changes. Check the full-feature patch too.
+        bundles = patched_bundles(os.environ["CODEX_EXTRAS_TEST_APP"])
+        source = "\n".join(bundles.values())
+        self.assertIn("function __workAction()", source)
+        self.assertIn("onMoreDetails:null==__md?void 0:", source)
+        hosts = source.count("?.__qcBindKeys(")
+        self.assertGreater(hosts, 0)
+        self.assertEqual(source.count(".__qcUsePane("), hosts)
+        self.assertEqual(source.count(".__qcUseMarkers("), hosts)
 
 
 class SubmitHelperTest(unittest.TestCase):

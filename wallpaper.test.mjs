@@ -43,6 +43,59 @@ test('only the desktop main pane gets wallpaper updates, including after a rewri
   assert.deepEqual(sent.slice(1), [[main, 'data:image/png;base64,' + Buffer.from('second.png').toString('base64')]]);
 });
 
+test('a direct Dot route can receive, rotate and remove the shared wallpaper', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dot-wallpaper-'));
+  const styles = new Map();
+  let dotSelector;
+  const dot = {};
+  const document = {
+    querySelector(selector) {
+      // The standalone Dot page has no standard main pane.
+      return selector.includes('.messaging-root.messaging-embedded') ? dot : null;
+    },
+    getElementById: id => styles.get(id),
+    createElement: () => ({ remove() { styles.delete(this.id); } }),
+    head: { append: style => styles.set(style.id, style) },
+  };
+  class Image { async decode() { this.naturalWidth = 2; this.naturalHeight = 1; } }
+  const window = {};
+  window.top = window;
+  const context = { window, location: new URL('app://-/index.html'), document, Image,
+    getComputedStyle: () => ({ backgroundImage: 'url(wallpaper)' }) };
+  const logs = [];
+  const watcher = followWallpaper(undefined, async (method, params) => {
+    if (method === 'Runtime.evaluate') {
+      const doc = await vm.runInNewContext(params.expression, context);
+      return { result: { result: doc === document ? { objectId: 'dot' } : {} } };
+    }
+    if (method === 'Runtime.callFunctionOn') {
+      dotSelector = params.arguments[1].value;
+      const paint = vm.runInNewContext('(' + params.functionDeclaration + ')', context);
+      return { result: { result: { value: await paint.call(document, ...params.arguments.map(arg => arg.value)) } } };
+    }
+    return {};
+  }, message => logs.push(message), dir);
+  t.after(() => { watcher.stop(); fs.rmSync(dir, { recursive: true }); });
+  fs.writeFileSync(path.join(dir, 'a.png'), 'first');
+  fs.writeFileSync(path.join(dir, 'b.png'), 'second');
+  await watcher.refresh();
+  await watcher.ready('dot');
+  const css = () => styles.get('codex-ghostty-wallpaper').textContent;
+  assert.match(dotSelector, /\[data-app-shell-main-pane\].*\[data-app-shell-page-surface\]/);
+  assert.match(dotSelector, /aside \*/);
+  assert.match(dotSelector, /\[inert\]/);
+  assert.ok(css().includes(`${dotSelector} > .thread-pane`));
+  assert.match(css(), /background-color: transparent !important/);
+  assert.match(css(), /background-attachment: fixed/);
+  assert.ok(css().includes(Buffer.from('first').toString('base64')));
+  assert.equal(logs.at(-1), 'Wallpaper applied');
+  await watcher.rotate();
+  assert.ok(css().includes(Buffer.from('second').toString('base64')));
+  fs.writeFileSync(path.join(dir, 'off.txt'), '');
+  await watcher.refresh();
+  assert.equal(styles.size, 0);
+});
+
 // Run with CHROME_BIN pointing to a Chromium executable. No desktop profile needed.
 test('one stationary wallpaper spans the split without clearing controls or other tabs',
   { skip: !process.env.CHROME_BIN }, async t => {
@@ -55,9 +108,12 @@ test('one stationary wallpaper spans the split without clearing controls or othe
     });
     fs.writeFileSync(config, 'background-image = ' + JSON.stringify(path.join(dir, 'test.png')));
     fs.writeFileSync(path.join(dir, 'test.png'), 'fixture');
-    let paint;
+    let paint, dotSelector;
     const wallpaper = followWallpaper(config, async (method, params) => {
-      if (method === 'Runtime.callFunctionOn') paint = params.functionDeclaration;
+      if (method === 'Runtime.callFunctionOn') {
+        paint = params.functionDeclaration;
+        dotSelector = params.arguments[1].value;
+      }
       return { result: { result: { objectId: 'document', value: true } } };
     }, () => {});
     await wallpaper.ready('fixture');
@@ -71,6 +127,8 @@ test('one stationary wallpaper spans the split without clearing controls or othe
       [data-app-shell-main-pane] { flex:1 }
       aside { width:240px }
       .solid { background:rgb(10, 20, 30) }
+      .messaging-root, .thread-pane { position:relative; background:rgb(10, 20, 30) }
+      .messaging-root { height:100% }
     </style>
     <div id="root"><div id="app-shell-sidebar"><nav class="solid"></nav></div><main data-app-shell-main-surface="default">
       <div id="workspace">
@@ -87,7 +145,9 @@ test('one stationary wallpaper spans the split without clearing controls or othe
         Image.prototype.decode = async function () {
           Object.defineProperties(this, { naturalWidth: {value: 2}, naturalHeight: {value: 1} });
         };
-        const applied = await (${paint}).call(document, image);
+        const paint = (${paint});
+        const dotSelector = ${JSON.stringify(dotSelector)};
+        const applied = await paint.call(document, image, dotSelector);
         const workspace = document.querySelector('#workspace');
         const panel = document.querySelector('#panel');
         const side = document.querySelector('aside');
@@ -123,6 +183,29 @@ test('one stationary wallpaper spans the split without clearing controls or othe
         panel.replaceChildren();
         checks.push(solid(side));
         checks.push(solid(panel));
+        // Embedded Dot conversations have opaque messaging-root and thread-pane
+        // surfaces. Switching routes should expose the same workspace image.
+        const pane = document.querySelector('[data-app-shell-main-pane]');
+        pane.innerHTML = '<div class="messaging-root messaging-embedded"><div class="thread-pane"><div class="message-bubble solid">Nugget</div><textarea class="solid"></textarea></div></div>';
+        const dot = pane.firstElementChild;
+        const thread = dot.firstElementChild;
+        checks.push(transparent(dot), transparent(thread), solid(thread.firstElementChild),
+          solid(thread.querySelector('textarea')), layer().opacity === '0.18',
+          getComputedStyle(dot, '::after').backgroundImage === 'none');
+        side.innerHTML = '<div class="messaging-root messaging-embedded"><div class="thread-pane"></div></div>';
+        checks.push(solid(side.firstElementChild), solid(side.firstElementChild.firstElementChild));
+        // A standalone Dot page uses its own wallpaper layer without a main pane.
+        const standalone = document.createElement('main');
+        standalone.setAttribute('data-app-shell-page-surface', 'true');
+        standalone.append(dot);
+        document.querySelector('[data-app-shell-main-surface]').replaceWith(standalone);
+        checks.push(await paint.call(document, image, dotSelector), solid(dot), transparent(thread),
+          getComputedStyle(dot, '::after').backgroundImage.startsWith('url('),
+          getComputedStyle(dot, '::after').opacity === '0.18',
+          getComputedStyle(dot, '::after').backgroundAttachment === 'fixed',
+          solid(thread.firstElementChild), solid(thread.querySelector('textarea')));
+        await paint.call(document, null, dotSelector);
+        checks.push(solid(thread), getComputedStyle(dot, '::after').backgroundImage === 'none');
         document.body.textContent = checks.every(Boolean) ? 'PASS' : JSON.stringify([checks,left.backgroundPositionX,layer().backgroundPositionX,layer().backgroundSize,innerWidth,innerHeight]);
       })();
     </script>`);

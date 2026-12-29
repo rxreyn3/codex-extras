@@ -47,7 +47,7 @@ On macOS, the installer creates **Pictures → Codex Extras → Wallpapers** in 
 - **An empty folder** uses the standard background unless you already have the Ghostty setup below.
 - **Turn off wallpaper** by creating an empty file named `off.txt` in the folder. Remove it to resume.
 
-Adding or removing files takes effect in about a second. The image spans the window at 10% opacity behind the sidebar and 18% behind chats. Uninstalling leaves your pictures in place.
+Adding or removing files takes effect in about a second. The image spans the window at 10% opacity behind the sidebar and 18% behind chats, including the main conversation with your Dot (such as Nugget). Message bubbles and composer controls keep their normal backgrounds. Dots use the same wallpaper folder, rotation and off switch; no separate setup is needed. Uninstalling leaves your pictures in place.
 
 ### Optional Ghostty sync
 

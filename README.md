@@ -53,7 +53,7 @@ To find a Quick Chat later, look for the **mint lightning bolt** in Recents. The
 
 **[Sidebar icons](docs/appearance.md#sidebar-icons)** · Let Codex Extras pick from 64 icons or add your own SVGs and PNGs. Automatic picks stick with each project and custom section, even after a rename.
 
-**[Wallpaper](docs/appearance.md#wallpaper)** · Drop a JPEG, PNG or WebP into **Pictures → Codex Extras → Wallpapers**. One image spans the sidebar and chats. Add more to rotate every 30 minutes. No extra app required.
+**[Wallpaper](docs/appearance.md#wallpaper)** · Drop a JPEG, PNG or WebP into **Pictures → Codex Extras → Wallpapers**. One image spans the sidebar, chats and your Dot conversation. Add more to rotate every 30 minutes. No extra app required.
 
 ## Quick start on macOS
 
